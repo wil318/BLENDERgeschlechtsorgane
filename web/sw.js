@@ -1,10 +1,12 @@
 // Service Worker: App-Shell + Modell offline verfügbar, CDN-Bibliotheken dauerhaft gecacht.
 // Eigene Dateien: erst Netz (immer aktuell), bei Offline aus dem Cache.
 // CDN (three.js, Draco, Schriften): erst Cache (versioniert, ändert sich nie).
-const VERSION = 'geschlechtsorgane-v1';
+const VERSION = 'geschlechtsorgane-v2';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'src/style.css', 'src/main.js', 'src/content.js',
-  'models/weiblich.glb', 'models/weiblich_morph.glb', 'models/meta.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'lmg-tech-logo.png',
+  'src/content_m.js', 'src/content_v.js',
+  // Modelle (je ≈ 10 MB) werden nicht vorab geladen, sondern beim ersten Ansehen im Cache abgelegt
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'lmg-tech-logo.png',
 ];
 const CDN = ['https://cdn.jsdelivr.net/', 'https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'];
 

@@ -14,7 +14,7 @@
     }
   </script>
   <title>Geschlechtsorgane · 3D-Modell</title>
-  <meta name="description" content="Interaktives 3D-Lehrmodell der weiblichen Geschlechtsorgane: Weg der Eizelle, Zyklus, Befruchtung und Einnistung – in Blender modelliert, im Browser erkundbar." />
+  <meta name="description" content="Interaktives 3D-Lehrmodell der weiblichen und männlichen Geschlechtsorgane: Weg der Eizelle und der Spermien, Zyklus, Erektion, Befruchtung und Vergleich – in Blender modelliert, im Browser erkundbar." />
   <meta name="theme-color" content="#060c18" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
@@ -31,7 +31,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400;1,9..144,600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="src/style.css" />
   <link rel="modulepreload" href="src/content.js" />
-  <link rel="preload" href="models/weiblich.glb" as="fetch" crossorigin />
+  <link rel="modulepreload" href="src/content_m.js" />
+  <link rel="modulepreload" href="src/content_v.js" />
+  
 </head>
 <body>
   <div id="app">
@@ -47,7 +49,12 @@
       <div class="titles">
         <div class="eyebrow" id="eyebrow">Biologie · Sexualerziehung</div>
         <h1>Geschlechts<em>organe</em></h1>
-        <p>Der Weg der Eizelle in 3D</p>
+        <p id="subtitle">Der Weg der Eizelle in 3D</p>
+        <div class="seg model-seg" id="modelSeg" role="group" aria-label="Modell">
+          <button data-model="w" class="on" aria-pressed="true">Weiblich</button>
+          <button data-model="m" aria-pressed="false">Männlich</button>
+          <button data-model="v" aria-pressed="false">Vergleich</button>
+        </div>
       </div>
     </header>
 
@@ -89,6 +96,22 @@
       <div class="cy-fert" id="cyFert"><i></i>fruchtbare Tage</div>
     </section>
 
+    <section class="cycle erect" id="erect" aria-label="Erektion" hidden>
+      <div class="cy-top">
+        <button class="cy-play" id="erPlay" aria-label="Erektion abspielen">
+          <svg class="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+        </button>
+        <span class="k">Erektion</span>
+        <span class="cy-phase" id="erLabel">entspannt</span>
+      </div>
+      <div class="cy-track">
+        <div class="cy-bar er-bar"></div>
+        <input id="erSlider" type="range" min="0" max="100" step="1" value="0" aria-label="Erektion" />
+      </div>
+      <div class="cy-ticks er-ticks"><span style="left:0%">entspannt</span><span style="left:100%">versteift</span></div>
+    </section>
+
     <div class="zoom" aria-label="Zoom">
       <button id="zoomIn" aria-label="Hineinzoomen">+</button>
       <input id="zoomSlider" type="range" min="0" max="1000" value="500" orient="vertical" aria-label="Zoomstufe" />
@@ -110,6 +133,7 @@
       <h3 id="phaseTitle">Geschlechtsorgane</h3>
       <p id="phaseText"></p>
       <div class="phase-notes" id="phaseNotes"></div>
+      <button class="btn phase-link" id="phaseLink" hidden></button>
       <div class="phase-track" id="phaseTrack"></div>
     </section>
 
@@ -141,7 +165,7 @@
     <div id="loader">
       <div class="loader-inner">
         <img src="lmg-tech-logo.png" alt="LMG TECH" width="64" height="64" />
-        <div class="loader-title">Lade Modell</div>
+        <div class="loader-title" id="loadTitle">Lade Modell</div>
         <div class="loader-bar"><i id="loadBar"></i></div>
         <div class="loader-pct" id="loadPct">0 %</div>
       </div>

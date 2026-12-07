@@ -79,3 +79,30 @@ Laufendes Arbeitsprotokoll (neueste Einträge unten).
 - Größe: GLB ≈ 9 MB.
 - Rückmeldung: Umriss kantig (v. a. seitlich) und mit einer Rille rundherum. Ursachen: Rumpf war eine fast gerade Röhre, die unten abrupt schmaler wurde (Stufe/Rille am Übergang zu den Oberschenkeln); bei so großen, stark gerundeten Röhren ist die Abstandsnäherung ungenau. Eine Hüft-Ellipse, die breiter als die Taille ist, erzeugt einen Wulst, weil weiches Verschmelzen nur Mulden füllt.
 - Jetzt: Rumpf als Stapel von 34 flachen, überlappenden Ellipsoiden; Breite, Tiefe und Lage folgen glatten S-Kurven (Taille → breiteste Stelle in Hüftgelenkhöhe → Schritt). Dazu Gesäß, Unterbauch und Oberschenkel weich verschmolzen. Offene Ränder sauber an Ebenen geschnitten.
+
+## 07.12.2026 – Männliches Modell
+
+### Planung (mit der Lehrkraft abgestimmt)
+- Ein Projekt, ein Viewer: Umschalter Weiblich · Männlich · Vergleich; Modelle werden erst bei Bedarf geladen.
+- Erektions-Regler (entspannt ↔ versteift), Mythen: Penisgröße/Männlichkeit, „Samenstau macht krank“; Vergleich nebeneinander; Arbeitsblatt später.
+
+### Umsetzung
+- `blender/gemeinsam.py`: gemeinsame Bausteine aus dem weiblichen Skript ausgelagert (Ergebnis des weiblichen Modells unverändert: gleiche Dateigröße, gleiche Abstände). Becken und Körperumriss mit Schalter `maennlich` (schmaleres, höheres Becken mit engerem Schambogen; weniger Taille, schmalere Hüfte).
+- `blender/build_maennlich.py`:
+  - Blase + Prostata + Harn-Samen-Röhre + Cowper-Drüsen + gelappte Bläschendrüsen als ein Feld; Frontalschnitt durch die Prostata.
+  - Hoden: weiße Hülle, Läppchen durch fächerförmige Scheidewände vom Mittelfell aus, gewundene Kanälchen als Oberflächenstruktur; Nebenhoden als gewundener Gang. Im Seitenschnitt wird der linke Hoden längs durch seine Mitte geschnitten (Schulbuchansicht).
+  - Hodensack: dünne Haut mit Scheidewand (im Seitenschnitt ohne, damit der Hoden sichtbar bleibt), oben offen.
+  - Samenleiter: Nebenhoden → Samenstrang → Leistenkanal → über den Beckenrand → seitlich der Blase → Ampulle → Spritzkanälchen in der Prostata.
+  - Penis-Wurzel fest (Schwellkörper-Schenkel am Schambogen, Zwiebel des Harnröhrenschwellkörpers); beweglicher Teil als Röhren in drei Stellungen mit gleicher Topologie → Shape Keys. Vorhaut liegt entspannt eng an der Eichel (kleine Öffnung), versteift zurückgeschoben.
+  - Abstandsprüfungen im Build: Samenleiter ↔ Becken ≥ 4 mm (zuerst lief er durch den Schambeinast → über den Beckenrand geführt), Nebenhoden ↔ Hodensack.
+- Viewer: Modell-Register, Paare im Vergleich, Erektions-Panel (Morph-Targets stückweise linear zwischen drei Stellungen, Schwellkörper färben sich dunkler), Spermien-Sprites entlang des Wegs (bei Erektion der Weg durch den versteiften Penis), Beschriftungsanker wandern mit der Erektion, Sprung-Knopf zwischen Modellen.
+
+### Bewusste Vereinfachungen (männlich)
+| Bereich | Vereinfachung |
+| --- | --- |
+| Erektion | Überblendung zwischen drei Stellungen, keine echte Simulation des Blutflusses |
+| Hoden | Läppchen schematisch (≈ 10 statt ≈ 250), Kanälchen nur als Struktur angedeutet |
+| Samenstrang | nur der Samenleiter, ohne Blutgefäße und Muskel |
+| Spermien | stark vergrößert, viel zu wenige |
+| Drüsen | Spritzkanälchen nicht einzeln dargestellt; Lusttropfen nur im Text |
+| Vergleich | Entsprechungen nach der Embryonalentwicklung; „Harnröhre ↔ Harn-Samen-Röhre“ ist ein Vergleich, keine Entsprechung im engeren Sinn |

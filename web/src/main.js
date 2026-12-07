@@ -9,7 +9,10 @@ import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
-import { ANNOTATIONS, GROUPS, TOUR, PHASES, FERTILE, TAGS } from './content.js';
+import * as CW from './content.js';          // weiblich
+import * as CM from './content_m.js';        // männlich
+import * as CV from './content_v.js';        // Vergleich
+const { PHASES, FERTILE, TAGS } = CW;
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -120,53 +123,83 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
+
 // ------------------------------------------------------------------ state
 const state = {
   playing: false, tourIdx: 0, tourT: 0, labels: true,
   cut: 'G', umg: true, becken: false, koerper: false, bodyAmt: 0, xray: false, xrayAmt: 0, natural: false, hidden: new Set(),
   selected: null, flight: null, zoomGoal: null, highlight: [],
   day: 10, cyclePlaying: false, cycleManual: false, scene: 'zyklus', stationT: 0,
+  erect: 0, erectManual: false, erectPlaying: false, erectDir: 1,
+  model: null,
 };
-const nodes = {};
-const meshes = [];
-let meta = null;
 
-// ------------------------------------------------------------------ load
+// ------------------------------------------------------------------ Modelle (werden erst bei Bedarf geladen)
+// w = weiblich, m = männlich, v = Vergleich (beide nebeneinander)
+const MODELS = {
+  w: { key: 'w', file: 'weiblich', meta: 'meta_weiblich', content: CW, label: 'Der Weg der Eizelle in 3D', rec: null },
+  m: { key: 'm', file: 'maennlich', meta: 'meta_maennlich', content: CM, label: 'Der Weg der Spermien in 3D', rec: null },
+};
+const V_OFFSET = 12;                      // Abstand der Modelle im Vergleich (cm, je zur Mitte)
+let ANNOTATIONS = [], GROUPS = [], TOUR = [];
+let meshes = [], bodyNodes = [];          // gerade sichtbare Modelle
+const recs = () => Object.values(MODELS).map((m) => m.rec).filter(Boolean);
+const shownRecs = () => (state.model === 'v' ? [MODELS.w.rec, MODELS.m.rec] : [MODELS[state.model]?.rec]).filter(Boolean);
+const femaleActive = () => state.model === 'w';
+const maleActive = () => state.model === 'm';
+
 const loader = new GLTFLoader();
 const loadGLB = (url, onProgress) => new Promise((res, rej) => loader.load(url, res, onProgress, rej));
-const prog = { a: 0, b: 0 };
-const showProg = () => {
-  const p = Math.min(99, Math.round(Math.min(1, prog.a) * 85 + Math.min(1, prog.b) * 15));
-  $('loadBar').style.width = p + '%';
-  $('loadPct').textContent = p + ' %';
-};
-Promise.all([
-  fetch('models/meta.json').then((r) => r.json()),
-  loadGLB('models/weiblich.glb', (e) => { if (e.total) { prog.a = e.loaded / e.total; showProg(); } }),
-  loadGLB('models/weiblich_morph.glb', (e) => { if (e.total) { prog.b = e.loaded / e.total; showProg(); } }),
-]).then(([m, a, b]) => {
-  meta = m;
-  const t0 = performance.now();
-  setup([a.scene, b.scene]);
-  console.info(`Modell geladen nach ${Math.round(t0)} ms, Aufbau ${Math.round(performance.now() - t0)} ms`);
-  $('loadBar').style.width = '100%';
-  $('loader').classList.add('done');
-}).catch((err) => { $('loadPct').textContent = 'Fehler beim Laden: ' + err.message; });
+function loadModel(key) {
+  const M = MODELS[key];
+  if (M.rec) return Promise.resolve(M.rec);
+  if (M.loading) return M.loading;
+  const prog = { a: 0, b: 0 };
+  const showProg = () => {
+    const p = Math.min(99, Math.round(Math.min(1, prog.a) * 80 + Math.min(1, prog.b) * 20));
+    $('loadBar').style.width = p + '%';
+    $('loadPct').textContent = p + ' %';
+  };
+  $('loader').classList.remove('done');
+  $('loadTitle').textContent = key === 'w' ? 'Lade weibliches Modell' : 'Lade männliches Modell';
+  M.loading = Promise.all([
+    fetch(`models/${M.meta}.json`).then((r) => r.json()),
+    loadGLB(`models/${M.file}.glb`, (e) => { if (e.total) { prog.a = e.loaded / e.total; showProg(); } }),
+    loadGLB(`models/${M.file}_morph.glb`, (e) => { if (e.total) { prog.b = e.loaded / e.total; showProg(); } }),
+  ]).then(([meta, a, b]) => {
+    const rec = { key, meta, group: new THREE.Group(), meshes: [], bodyNodes: [], folNodes: [], clNodes: [], endoNodes: [], erectNodes: [] };
+    rec.group.add(a.scene, b.scene);
+    scene.add(rec.group);
+    processModel(rec);
+    if (key === 'w') buildFx(rec);
+    if (key === 'm') buildSpermFx(rec);
+    M.rec = rec;
+    $('loadBar').style.width = '100%';
+    $('loader').classList.add('done');
+    return rec;
+  }).catch((err) => { $('loadPct').textContent = 'Fehler beim Laden: ' + err.message; throw err; });
+  return M.loading;
+}
 
 // ------------------------------------------------------------------ Materialien
-// Hüllen werden im Röntgenmodus durchsichtig (Blick auf Eizelle, Follikel, Schleimhaut)
+// Hüllen werden im Röntgenmodus durchsichtig (Blick auf Eizelle, Follikel, Schleimhaut, Schwellkörper, Hoden)
 const SHELL = new Set(['Gebaermutter', 'Gebaermutterhals', 'Scheide', 'Eierstock', 'Eileiter', 'Blase', 'Harnroehre', 'Enddarm',
-  'GrosseLippen', 'KleineLippen', 'Vorhof', 'Kitzlervorhaut']);
+  'GrosseLippen', 'KleineLippen', 'Vorhof', 'Kitzlervorhaut', 'Hodensack', 'Penis', 'Vorhaut', 'Prostata']);
 // Schnittflächen dieser Organe treten hinter eingeschlossene Strukturen zurück (Follikel im Eierstock usw.)
-const CONTAINER = new Set(['Eierstock', 'Gebaermutter', 'Gebaermutterhals', 'Scheide']);
+const CONTAINER = new Set(['Eierstock', 'Gebaermutter', 'Gebaermutterhals', 'Scheide', 'Penis', 'Hodensack']);
 const NATURAL = {
   Eierstock: '#ead8c4', Follikel: '#f6efd8', Leitfollikel: '#f4ead0', Gelbkoerper: '#e6bf4a', Eileiter: '#e3a99a', Band: '#e2cfbf',
   Gebaermutter: '#d9898f', Schleimhaut: '#a8384a', Gebaermutterhals: '#dfa3a6', Scheide: '#e5aab0', Scheidenkranz: '#efc2c6',
   Vorhof: '#e8aeb4', KleineLippen: '#c9858e', GrosseLippen: '#c9977f', Kitzlereichel: '#cf8590', Kitzlerschaft: '#b8727f',
   Kitzlervorhaut: '#cf9298', Kitzlerschenkel: '#a8656f', Schwellkoerper: '#9e5f6c', Blase: '#e6c9b6', Harnroehre: '#e0b7a5',
   Enddarm: '#c48a72', Knochen: '#ece3cf',
+  Hoden: '#efe4d8', Hodenkanaelchen: '#e8d2a8', Nebenhoden: '#e3b9a0', Samenleiter: '#e9cdbd', Blaeschendruese: '#e0c9a8',
+  Prostata: '#d9a58f', CowperDruese: '#e2c2a8', HarnSamenRoehre: '#e0b7a5', Penis: '#c9977f', Eichel: '#cf8590', Vorhaut: '#cf9298',
+  Penisschwellkoerper: '#a8656f', Harnroehrenschwellkoerper: '#9e5f6c', Hodensack: '#b98470',
 };
 const CL_FADE = new THREE.Color('#efe6cf');
+const ERECT_TINT = new THREE.Color('#5b2a8f');
+
 
 // Gewebe-Anmutung: leichte Farbmaserung (3D-Rauschen in Weltkoordinaten) und weicher Randschimmer,
 // der wie durchscheinendes Gewebe wirkt (ersetzt echte Subsurface-Streuung).
@@ -197,65 +230,94 @@ function parseName(name) {
   return i < 0 ? { base: name, tags: 'GFS' } : { base: name.slice(0, i), tags: name.slice(i + 2) };
 }
 
-function setup(roots) {
-  for (const root of roots) {
-    scene.add(root);
-    root.traverse((o) => { if (o.name) nodes[o.name] = o; });
-    root.updateMatrixWorld(true);
-  }
-  for (const root of roots) root.traverse((o) => {
+
+function processModel(rec) {
+  rec.group.updateMatrixWorld(true);
+  rec.group.traverse((o) => {
     if (!o.isMesh) return;
     const src = o.material;
     if (src.name === 'Koerper') {         // Körperumriss: eigener, sehr leichter Glas-Shader, nicht anklickbar
       o.material = bodyMaterial(src.color);
       o.renderOrder = 50;
-      o.userData = { tags: parseName(o.name).tags };
-      bodyNodes.push(o);
+      o.userData = { tags: parseName(o.name).tags, rec };
+      rec.bodyNodes.push(o);
       return;
     }
     const isCap = /_Schnitt$/.test(src.name);
     const matBase = src.name.replace(/_Schnitt$/, '');
     const { base, tags } = parseName(o.name);
     const bone = matBase === 'Knochen';
-    const wet = !bone && !isCap && matBase !== 'GrosseLippen';
+    const wet = !bone && !isCap && matBase !== 'GrosseLippen' && matBase !== 'Hodensack' && matBase !== 'Penis';
     const m = new THREE.MeshPhysicalMaterial({
       name: src.name, color: src.color.clone(), roughness: bone ? 0.75 : isCap ? 0.62 : 0.5, metalness: 0,
       sheen: bone ? 0 : 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffe2e6'),
       clearcoat: wet ? (matBase === 'Schleimhaut' || matBase.includes('ollikel') ? 0.6 : 0.3) : 0, clearcoatRoughness: 0.42,
       side: THREE.FrontSide,   // alle Flächen zeigen nach außen (aus dem Distanzfeld ausgerichtet)
     });
-    tissue(m, { rim: bone ? 0.05 : isCap ? 0.04 : 0.2, mottle: bone ? 0.05 : isCap ? 0.05 : 0.09 });
+    tissue(m, { rim: bone ? 0.05 : isCap ? 0.04 : 0.2, mottle: bone ? 0.05 : isCap ? (matBase === 'Hodenkanaelchen' ? 0.16 : 0.05) : 0.09 });
     if (bone) Object.assign(m, { transparent: true, opacity: 0.3, depthWrite: false });
     if (isCap && CONTAINER.has(matBase)) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
     o.material = m;
     if (bone) o.renderOrder = 4;
-    if (o.morphTargetInfluences) m.flatShading = false;
     o.geometry.computeBoundingBox();
     o.geometry.computeBoundsTree();
     const nat = new THREE.Color(NATURAL[matBase] || '#' + m.color.getHexString());
     if (isCap) nat.lerp(new THREE.Color('#ffffff'), 0.22);
     o.userData = {
-      base, tags, matBase, cap: isCap, bone, shell: SHELL.has(matBase), umg: base.startsWith('U_') && !bone,
+      rec, base, tags, matBase, cap: isCap, bone, shell: SHELL.has(matBase), umg: base.startsWith('U_') && !bone,
       baseColor: m.color.clone(), natural: nat, ann: null, scaleNode: base === 'W_Leitfollikel' || base === 'W_Gelbkoerper',
+      erectile: matBase === 'Penisschwellkoerper' || matBase === 'Harnroehrenschwellkoerper',
     };
-    meshes.push(o);
+    rec.meshes.push(o);
+    if (base.startsWith('W_Leitfollikel')) rec.folNodes.push(o);
+    if (base.startsWith('W_Gelbkoerper')) rec.clNodes.push(o);
+    if (o.morphTargetInfluences) (rec.key === 'w' ? rec.endoNodes : rec.erectNodes).push(o);
   });
-
-  for (const a of ANNOTATIONS) a.list = meshesFor(a);
-  for (const o of meshes) o.userData.ann = annotationForName(o.name);
-  meshes.filter((o) => o.userData.base.startsWith('W_Leitfollikel')).forEach((o) => (folNodes.push(o)));
-  meshes.filter((o) => o.userData.base.startsWith('W_Gelbkoerper')).forEach((o) => (clNodes.push(o)));
-  meshes.filter((o) => o.morphTargetInfluences).forEach((o) => endoNodes.push(o));
-
-  buildUI();
-  buildCycleUI();
-  buildFx();
-  computeHome();
-  goToStep(0, { instant: true });
-  camera.position.copy(state.flight.toPos).sub(state.flight.toTarget).multiplyScalar(2.0).add(state.flight.toTarget);
-  state.flight.fromPos.copy(camera.position);
 }
-const folNodes = [], clNodes = [], endoNodes = [], bodyNodes = [];
+
+// Präfixe werden mit dem vollen Objektnamen verglichen (z. B. 'W_Gebaermutter_' passt auf W_Gebaermutter__G,
+// aber nicht auf W_Gebaermutterhals__G)
+function annotationForName(name, anns) {
+  const order = [...anns].sort((a, b) => (b.parent ? 1 : 0) - (a.parent ? 1 : 0));   // spezifische Teile zuerst
+  for (const a of order) if (a.meshes.some((p) => name.startsWith(p))) return a;
+  return null;
+}
+const meshesIn = (rec, prefixes) => rec.meshes.filter((o) => prefixes.some((p) => o.name.startsWith(p)));
+const annById = (id) => ANNOTATIONS.find((a) => a.id === id);
+
+// Paare für den Vergleich: Liste der Objekte beider Modelle, zwei Ankerpunkte
+function buildPairs() {
+  const wA = (id) => CW.ANNOTATIONS.find((a) => a.id === id);
+  const mA = (id) => CM.ANNOTATIONS.find((a) => a.id === id);
+  return CV.PAIRS.map((p) => {
+    const ws = [wA(p.w), ...(p.w2 || []).map(wA)];
+    const m = mA(p.m);
+    return {
+      ...p, parent: null,
+      list: [...ws.flatMap((a) => meshesIn(MODELS.w.rec, a.meshes)), ...meshesIn(MODELS.m.rec, m.meshes)],
+      anchors: [{ rec: MODELS.w.rec, name: ws[0].anchor, label: ws.map((a) => a.title).join(' + ') }, { rec: MODELS.m.rec, name: m.anchor, label: m.title }],
+      wAnns: ws, mAnn: m,
+    };
+  });
+}
+
+// Sichtbarkeit je Modell, Schnitt-Modus und Schalter
+function applyVisibility() {
+  const shown = shownRecs();
+  for (const r of recs()) r.group.visible = shown.includes(r);
+  for (const o of bodyNodes) o.visible = o.userData.tags.includes(state.cut) && (state.koerper || state.bodyAmt > 0.01);
+  for (const o of meshes) {
+    const u = o.userData;
+    let v = u.tags.includes(state.cut);
+    if (u.bone && !state.becken) v = false;
+    if (u.umg && !state.umg) v = false;
+    const hidAnn = u.hideAnn;
+    if (hidAnn && (state.hidden.has(hidAnn.id) || (hidAnn.parent && state.hidden.has(hidAnn.parent)))) v = false;
+    if (u.scaleNode && o.scale.x < 0.02) v = false;
+    o.visible = v;
+  }
+}
+
 
 // Körperumriss: in der Mitte fast unsichtbar, zu den Rändern hin hell (Glas-Silhouette); oben und unten ausgeblendet
 function bodyMaterial(color) {
@@ -282,33 +344,6 @@ function bodyMaterial(color) {
   });
 }
 
-// Präfixe werden mit dem vollen Objektnamen verglichen (z. B. 'W_Gebaermutter_' passt auf W_Gebaermutter__G,
-// aber nicht auf W_Gebaermutterhals__G)
-function annotationForName(name) {
-  // spezifische Teile (mit parent) vor den Ganzen prüfen
-  const order = [...ANNOTATIONS].sort((a, b) => (b.parent ? 1 : 0) - (a.parent ? 1 : 0));
-  for (const a of order) if (a.meshes.some((p) => name.startsWith(p))) return a;
-  return null;
-}
-function meshesFor(a) {
-  return meshes.filter((o) => a.meshes.some((p) => o.name.startsWith(p)));
-}
-const annById = (id) => ANNOTATIONS.find((a) => a.id === id);
-
-// Sichtbarkeit je Schnitt-Modus und Schalter
-function applyVisibility() {
-  for (const o of bodyNodes) o.visible = o.userData.tags.includes(state.cut) && (state.koerper || state.bodyAmt > 0.01);
-  for (const o of meshes) {
-    const u = o.userData;
-    let v = u.tags.includes(state.cut);
-    if (u.bone && !state.becken) v = false;
-    if (u.umg && !state.umg) v = false;
-    if (u.ann && state.hidden.has(u.ann.id)) v = false;
-    if (u.ann?.parent && state.hidden.has(u.ann.parent)) v = false;
-    if (u.scaleNode && o.scale.x < 0.02) v = false;
-    o.visible = v;
-  }
-}
 
 // ------------------------------------------------------------------ Kamera
 let home = { az: -140, el: 14, d: 54, t: [0, -3.2, -1] };
@@ -343,10 +378,68 @@ function focusOn(a) {
 canvas.addEventListener('pointerdown', () => { state.flight = null; state.zoomGoal = null; });
 canvas.addEventListener('wheel', () => { state.flight = null; state.zoomGoal = null; }, { passive: true });
 
+
+// ------------------------------------------------------------------ Modell wechseln
+async function setModel(key, { station = null } = {}) {
+  const need = key === 'v' ? ['w', 'm'] : [key];
+  for (const k of need) await loadModel(k);
+  state.model = key;
+  document.body.dataset.model = key;
+  document.querySelectorAll('#modelSeg button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.model === key);
+    b.setAttribute('aria-pressed', String(b.dataset.model === key));
+  });
+  const url = new URL(location.href);
+  if (key === 'w') url.searchParams.delete('m'); else url.searchParams.set('m', key);
+  history.replaceState(null, '', url);
+  $('subtitle').textContent = key === 'v' ? 'Gleiche Anlage – zwei Wege' : MODELS[key].label;
+
+  // Gruppen platzieren
+  // Blick von vorn: +x (rechte Körperseite) erscheint links im Bild → weiblich links, männlich rechts
+  MODELS.w.rec && MODELS.w.rec.group.position.set(key === 'v' ? V_OFFSET : 0, 0, 0);
+  MODELS.m.rec && MODELS.m.rec.group.position.set(key === 'v' ? -V_OFFSET : 0, 0, 0);
+  for (const r of recs()) r.group.updateMatrixWorld(true);
+
+  // Inhalte und aktive Objekte
+  const shown = shownRecs();
+  meshes = shown.flatMap((r) => r.meshes);
+  bodyNodes = shown.flatMap((r) => r.bodyNodes);
+  for (const r of shown) {
+    const anns = r.key === 'w' ? CW.ANNOTATIONS : CM.ANNOTATIONS;
+    for (const o of r.meshes) o.userData.hideAnn = annotationForName(o.name, anns);
+  }
+  if (key === 'v') {
+    ANNOTATIONS = buildPairs();
+    GROUPS = [['Entsprechungen (weiblich ↔ männlich)', ANNOTATIONS.map((a) => a.id)]];
+    TOUR = CV.TOUR;
+    for (const o of meshes) o.userData.ann = null;
+    for (const p of ANNOTATIONS) for (const o of p.list) o.userData.ann = p;
+  } else {
+    const C = key === 'w' ? CW : CM;
+    ANNOTATIONS = C.ANNOTATIONS;
+    GROUPS = C.GROUPS;
+    TOUR = C.TOUR;
+    const rec = MODELS[key].rec;
+    for (const a of ANNOTATIONS) {
+      a.list = meshesIn(rec, a.meshes);
+      a.anchors = [{ rec, name: a.anchor, label: a.title }];
+    }
+    for (const o of meshes) o.userData.ann = o.userData.hideAnn;
+  }
+  $('cycle').hidden = key !== 'w';
+  $('erect').hidden = key !== 'm';
+  buildModelUI();
+  state.playing = false;
+  $('play').classList.add('paused');
+  const idx = station ? Math.max(0, TOUR.findIndex((s) => s.id === station)) : 0;
+  goToStep(idx, { instant: !station });
+}
+
 // ------------------------------------------------------------------ UI
-const hotspots = [];
-function buildUI() {
+let hotspots = [];
+function buildModelUI() {
   const list = $('partList');
+  list.replaceChildren();
   let n = 0;
   GROUPS.forEach(([label, ids]) => {
     list.insertAdjacentHTML('beforeend', `<li class="grp">${label}</li>`);
@@ -355,42 +448,53 @@ function buildUI() {
       a.no = ++n;
       const li = document.createElement('li');
       if (a.parent) li.className = 'sub';
-      li.innerHTML = `<button data-id="${a.id}"><span class="n">${String(a.no).padStart(2, '0')}</span><span class="dot" style="background:${a.color}"></span><span>${a.title}</span></button>`;
+      li.innerHTML = `<button data-id="${a.id}"><span class="n">${String(a.no).padStart(2, '0')}</span><span class="dot" style="background:${a.color}"></span><span></span></button>`;
+      li.querySelector('span:last-child').textContent = a.title;
       li.firstChild.addEventListener('click', () => select(a.id, true));
       list.appendChild(li);
     }
   });
   $('partCount').textContent = `· ${n}`;
-  $('indexToggle').addEventListener('click', () => {
-    const c = $('index').classList.toggle('collapsed');
-    $('indexToggle').setAttribute('aria-expanded', String(!c));
-  });
-  if (innerWidth < 1100 || innerHeight < 760) $('index').classList.add('collapsed');
 
   const host = $('hotspots');
+  host.querySelectorAll('.hs').forEach((e) => e.remove());
+  hotspots = [];
   for (const a of ANNOTATIONS) {
-    const anchor = meta.anchors[a.anchor];
-    if (!anchor) continue;
-    const el = document.createElement('button');
-    el.className = 'hs';
-    el.style.setProperty('--c', a.color);
-    el.setAttribute('aria-label', a.title);
-    el.innerHTML = `<span class="ring">${a.no}</span><span class="lbl">${a.title}</span>`;
-    el.addEventListener('click', (ev) => { ev.stopPropagation(); select(a.id); });
-    host.appendChild(el);
-    // Anker auf einem wachsenden/schrumpfenden Objekt (Leitfollikel, Gelbkörper): Marke nur, solange es sichtbar groß ist
-    const scaled = meshes.find((o) => o.userData.base === a.anchor && o.userData.scaleNode);
-    hotspots.push({ a, el, pos: new THREE.Vector3().fromArray(anchor), occluded: false, scaled });
+    for (const an of a.anchors) {
+      if (!an.rec.meta.anchors[an.name]) continue;
+      const el = document.createElement('button');
+      el.className = 'hs';
+      el.style.setProperty('--c', a.color);
+      el.setAttribute('aria-label', an.label);
+      el.innerHTML = `<span class="ring">${a.no}</span><span class="lbl"></span>`;
+      el.querySelector('.lbl').textContent = an.label;
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); select(a.id); });
+      host.appendChild(el);
+      // Anker auf einem wachsenden/schrumpfenden Objekt (Leitfollikel, Gelbkörper): Marke nur, solange es sichtbar groß ist
+      const scaled = an.rec.meshes.find((o) => o.userData.base === an.name && o.userData.scaleNode);
+      hotspots.push({ a, el, an, pos: new THREE.Vector3(), occluded: false, scaled });
+    }
   }
 
   const ticks = $('ticks');
+  ticks.replaceChildren();
   TOUR.forEach((s, i) => {
     const x = (i / TOUR.length) * 100;
     ticks.insertAdjacentHTML('beforeend', `<i style="left:${x}%"></i><span style="left:${x + 50 / TOUR.length}%">${i + 1}</span>`);
   });
   $('phaseTrack').innerHTML = TOUR.map(() => '<i style="--w:1"><b></b></i>').join('');
   $('scrub').max = String(TOUR.length * 1000 - 1);
+}
 
+function buildStaticUI() {
+  $('indexToggle').addEventListener('click', () => {
+    const c = $('index').classList.toggle('collapsed');
+    $('indexToggle').setAttribute('aria-expanded', String(!c));
+  });
+  if (innerWidth < 1100 || innerHeight < 760) $('index').classList.add('collapsed');
+  document.querySelectorAll('#modelSeg button').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.model !== state.model) setModel(b.dataset.model);
+  }));
   $('play').addEventListener('click', togglePlay);
   $('scrub').addEventListener('input', () => {
     const v = +$('scrub').value / 1000;
@@ -400,6 +504,10 @@ function buildUI() {
   });
   $('phasePrev').addEventListener('click', () => step(-1));
   $('phaseNext').addEventListener('click', () => step(1));
+  $('phaseLink').addEventListener('click', () => {
+    const l = TOUR[state.tourIdx]?.link;
+    if (l) setModel(l.model, { station: l.station });
+  });
 
   document.querySelectorAll('#cutSeg button').forEach((b) => b.addEventListener('click', () => setCut(b.dataset.cut)));
   chip('umg', () => setUmg(!state.umg));
@@ -415,8 +523,8 @@ function buildUI() {
   $('reset').addEventListener('click', resetView);
   $('infoClose').addEventListener('click', () => select(null));
   $('infoFocus').addEventListener('click', () => state.selected && focusOn(state.selected));
-  const order = [...ANNOTATIONS].sort((x, y) => x.no - y.no);
   const cycle = (d) => {
+    const order = [...ANNOTATIONS].sort((x, y) => x.no - y.no);
     const i = state.selected ? order.indexOf(state.selected) : -1;
     select(order[(i + d + order.length) % order.length].id, true);
   };
@@ -467,7 +575,10 @@ function buildUI() {
     });
   }
   if (AUFGABE) $('eyebrow').textContent = 'Biologie · Sexualerziehung · Aufgabenfassung';
+  buildCycleUI();
+  buildErectUI();
 }
+
 
 function renderNotes(s) {
   const host = $('phaseNotes');
@@ -485,6 +596,7 @@ function renderNotes(s) {
   }
   host.scrollTop = 0;
 }
+
 
 function chip(id, fn) { $(id).addEventListener('click', fn); }
 function setChip(id, on) {
@@ -507,7 +619,7 @@ function setXray(on) { state.xray = on; setChip('xray', on); }
 function setNatural(on) {
   state.natural = on;
   setChip('natural', on);
-  for (const o of meshes) o.material.color.copy(on ? o.userData.natural : o.userData.baseColor);
+  for (const r of recs()) for (const o of r.meshes) o.material.color.copy(on ? o.userData.natural : o.userData.baseColor);
 }
 function refreshOutline() {
   const a = state.selected;
@@ -525,7 +637,7 @@ function pick(x, y) {
   ray.setFromCamera(ndc, camera);
   ray.firstHitOnly = true;
   let hits = ray.intersectObjects(pickables(), false);
-  if (!hits.length) hits = ray.intersectObjects(meshes.filter((o) => o.visible && o.userData.bone), false);
+  if (!hits.length) hits = ray.intersectObjects(meshes.filter((o) => o.visible && o.userData.bone && o.userData.ann), false);
   return hits.length ? hits[0].object.userData.ann : null;
 }
 
@@ -542,11 +654,11 @@ function select(id, fly = false) {
     return;
   }
   // Struktur sichtbar machen (Schalter, Zyklustag, Schnitt)
-  if (a.meshes.some((p) => p.startsWith('U_Kreuz') || p.startsWith('U_Darm'))) setBecken(true);
+  if (a.meshes?.some((p) => p.startsWith('U_Kreuz') || p.startsWith('U_Darm'))) setBecken(true);
   if (a.list.some((o) => o.userData.umg) && !state.umg) setUmg(true);
-  if (state.hidden.has(a.id) || (a.parent && state.hidden.has(a.parent))) { state.hidden.clear(); applyVisibility(); }
-  if (a.day && !state.cyclePlaying) { state.cycleManual = true; state.scene = 'zyklus'; setDay(a.day); }
-  if (a.layer === 'inner' && state.cut === 'G') setCut('F');
+  if (state.hidden.size && a.list.some((o) => !o.visible)) { state.hidden.clear(); applyVisibility(); }
+  if (a.day && femaleActive() && !state.cyclePlaying) { state.cycleManual = true; state.scene = 'zyklus'; setDay(a.day); }
+  if (a.layer === 'inner' && state.cut === 'G') setCut(a.cut || 'F');
   if (!a.list.some((o) => o.userData.tags.includes(state.cut))) setCut('G');
   outline.visibleEdgeColor.set(a.color);
   refreshOutline();
@@ -575,26 +687,34 @@ function goToStep(i, { instant = false, keepT = false } = {}) {
   h3.classList.add('swap');
   $('phaseText').textContent = AUFGABE ? s.aufgabe : s.text;
   renderNotes(s);
+  $('phaseLink').hidden = !s.link;
+  if (s.link) $('phaseLink').textContent = s.link.label;
   state.hidden = new Set(s.hide || []);
   state.umg = !!s.umg; setChip('umg', state.umg);
   state.becken = !!s.becken; setChip('becken', state.becken);
   state.koerper = !!s.koerper; setChip('koerper', state.koerper);
   setXray(!!s.xray);
   setCut(s.cut || 'G');
+  // weiblich: Zyklus
   state.scene = s.scene || 'zyklus';
   state.cycleManual = false;
   state.cyclePlaying = false;
   $('cyPlay').classList.remove('on');
-  fx.reset();
-  setDay(s.cycle ? s.cycle[0] : 10);
-  state.highlight = (s.highlight || []).map(annById);
+  if (femaleActive()) { fx.reset?.(); setDay(s.cycle ? s.cycle[0] : 10); }
+  // männlich: Erektion
+  state.erectManual = false;
+  state.erectPlaying = false;
+  $('erPlay').classList.remove('on');
+  if (maleActive()) setErect(s.erect ? s.erect[0] : 0);
+  state.highlight = (s.highlight || []).map(annById).filter(Boolean);
   select(null);
   outline.visibleEdgeColor.set(state.highlight[0]?.color || '#ffb84d');
   refreshOutline();
   const p = viewToPose(s.view);
   if (instant) {
-    state.flight = { fromPos: p.pos.clone(), fromTarget: p.target.clone(), toPos: p.pos, toTarget: p.target, t: 0, dur: 2.4 };
+    state.flight = { fromPos: p.pos.clone().sub(p.target).multiplyScalar(2.0).add(p.target), fromTarget: p.target.clone(), toPos: p.pos, toTarget: p.target, t: 0, dur: 2.4 };
     controls.target.copy(p.target);
+    camera.position.copy(state.flight.fromPos);
   } else flyTo(p.pos, p.target, 1.8);
 }
 function step(d) { goToStep(state.tourIdx + d); }
@@ -603,6 +723,31 @@ function togglePlay() {
   $('play').classList.toggle('paused', !state.playing);
   $('play').setAttribute('aria-label', state.playing ? 'Pause' : 'Rundgang abspielen');
 }
+
+// ------------------------------------------------------------------ Erektion (männlich)
+function buildErectUI() {
+  $('erSlider').addEventListener('input', () => {
+    state.erectManual = true;
+    state.erectPlaying = false;
+    $('erPlay').classList.remove('on');
+    setErect(+$('erSlider').value / 100);
+  });
+  $('erPlay').addEventListener('click', () => {
+    state.erectPlaying = !state.erectPlaying;
+    state.erectManual = true;
+    $('erPlay').classList.toggle('on', state.erectPlaying);
+  });
+}
+function setErect(e) {
+  state.erect = clamp(e, 0, 1);
+  const slider = $('erSlider');
+  if (document.activeElement !== slider) slider.value = String(Math.round(state.erect * 100));
+  slider.style.setProperty('--p', state.erect * 100 + '%');
+  $('erLabel').textContent = CM.ERECTION_LABELS.find(([lim]) => state.erect < lim)[1];
+}
+// zwei Morph-Targets (Halb, Steif): stückweise linear zwischen drei Stellungen
+function erectInfluences(e) { return e < 0.5 ? [2 * e, 0] : [2 - 2 * e, 2 * e - 1]; }
+
 
 // ------------------------------------------------------------------ Zyklus
 // Tag läuft kontinuierlich (1 … 29); Werte > 29 werden in den nächsten Zyklus umgerechnet
@@ -670,6 +815,7 @@ function cycleState(d, sc) {
   return { fol, cl, clFade, endo, bleeding };
 }
 
+
 // ------------------------------------------------------------------ Eizelle, Spermien, Blut (Sprites)
 const fx = {};
 function cellTexture(kind) {
@@ -730,20 +876,20 @@ function spermTexture() {
   return t;
 }
 
-function pathCurve(name) {
+function pathCurve(meta, name) {
   const pts = meta.paths[name].map((p) => new THREE.Vector3().fromArray(p));
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
   curve.arcLengthDivisions = 600;
   return curve;
 }
 
-function buildFx() {
+function buildFx(rec) {
   const group = new THREE.Group();
-  scene.add(group);
-  fx.egg = pathCurve('ei');
-  fx.sperm = pathCurve('spermien');
-  fx.blood = pathCurve('blut');
-  fx.marks = meta.marks.ei;
+  rec.group.add(group);
+  fx.egg = pathCurve(rec.meta, 'ei');
+  fx.sperm = pathCurve(rec.meta, 'spermien');
+  fx.blood = pathCurve(rec.meta, 'blut');
+  fx.marks = rec.meta.marks.ei;
   fx.tex = Object.fromEntries(['ei', 'zygote', 'z2', 'z4', 'z8', 'morula', 'blasto'].map((k) => [k, cellTexture(k)]));
   fx.eggSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: fx.tex.ei, transparent: true, depthWrite: false, depthTest: true }));
   fx.eggSprite.scale.setScalar(0.62);
@@ -810,6 +956,7 @@ function eggState(d, sc, stationK) {
 const EGG_LABEL = AUFGABE
   ? { ei: 'stark vergrößert', zygote: 'stark vergrößert', keim: 'stark vergrößert', eingenistet: 'stark vergrößert' }
   : { ei: 'Eizelle (stark vergrößert)', zygote: 'befruchtete Eizelle', keim: 'Keim (stark vergrößert)', eingenistet: 'Keim nistet sich ein' };
+
 
 function updateFx(dt, time, cs) {
   if (!fx.egg) return;
@@ -885,6 +1032,7 @@ function updateFx(dt, time, cs) {
   }
 }
 
+
 // ------------------------------------------------------------------ Figur-Symbol (zeigt, aus welcher Richtung man schaut)
 const fig = (() => {
   const cv = $('figure');
@@ -948,6 +1096,64 @@ const currentDist = () => camera.position.distanceTo(controls.target);
 const sliderToDist = (v) => controls.minDistance * Math.pow(controls.maxDistance / controls.minDistance, 1 - v / 1000);
 const distToSlider = (d) => 1000 * (1 - Math.log(d / controls.minDistance) / Math.log(controls.maxDistance / controls.minDistance));
 
+
+// ------------------------------------------------------------------ Spermien im männlichen Modell
+const mfx = {};
+function buildSpermFx(rec) {
+  const group = new THREE.Group();
+  rec.group.add(group);
+  mfx.paths = { schlaff: pathCurve(rec.meta, 'spermien'), steif: pathCurve(rec.meta, 'spermien_steif') };
+  mfx.marks = { schlaff: rec.meta.marks.spermien, steif: rec.meta.marks.spermien_steif };
+  const tex = spermTexture();
+  mfx.sprites = [];
+  for (let i = 0; i < 36; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: true, color: 0xcfeaff }));
+    s.renderOrder = 31;
+    s.visible = false;
+    group.add(s);
+    mfx.sprites.push({ s, off: i / 36 + Math.random() * 0.02, wob: Math.random() * 6.28 });
+  }
+  mfx.tag = document.createElement('div');
+  mfx.tag.className = 'eggtag gone';
+  mfx.tag.innerHTML = '<span></span>';
+  mfx.tag.firstChild.textContent = AUFGABE ? 'stark vergrößert' : 'Spermien (stark vergrößert)';
+  $('hotspots').appendChild(mfx.tag);
+}
+const markU = (mk, name) => (name === 'start' ? 0 : name === 'ende' ? 1 : mk[name]);
+function updateSpermFx(time) {
+  const s = TOUR[state.tourIdx];
+  const on = maleActive() && s?.sperm;
+  let tagPos = null;
+  const pose = state.erect > 0.6 ? 'steif' : 'schlaff';
+  const camRight = _q.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  for (const p of mfx.sprites || []) {
+    if (!on) { p.s.visible = false; continue; }
+    const [a, b, speed] = s.sperm;
+    const mk = mfx.marks[pose];
+    const ua = markU(mk, a), ub = markU(mk, b);
+    const k = (time * speed / Math.max(0.05, ub - ua) * 0.25 + p.off) % 1;
+    const u = clamp(ua + (ub - ua) * k, 0, 0.999);
+    const curve = mfx.paths[pose];
+    curve.getPointAt(u, _v);
+    curve.getTangentAt(u, _w);
+    p.s.position.copy(_v).addScaledVector(camRight, Math.sin(time * 9 + p.wob) * 0.05);
+    const pa = _v.clone().project(camera), pb = _v.clone().add(_w).project(camera);
+    p.s.material.rotation = Math.atan2((pb.y - pa.y) / camera.aspect, pb.x - pa.x);
+    p.s.material.opacity = Math.min(1, k * 8, (1 - k) * 8);
+    p.s.scale.setScalar(0.55 * clamp(currentDist() / 26, 0.5, 1.5));
+    p.s.visible = true;
+    if (!tagPos && k > 0.35 && k < 0.6) tagPos = p.s.position.clone();
+  }
+  if (!mfx.tag) return;
+  let gone = !tagPos;
+  if (tagPos) {
+    _v.copy(tagPos).project(camera);
+    gone = _v.z > 1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05;
+    if (!gone) mfx.tag.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
+  }
+  mfx.tag.classList.toggle('gone', gone);
+}
+
 // ------------------------------------------------------------------ Schleife
 const timer = new THREE.Timer();
 timer.connect?.(document);
@@ -961,19 +1167,14 @@ function tick() {
   const time = timer.getElapsed();
   frame++;
 
-  if (meshes.length) {
+  if (state.model && TOUR.length) {
     const s = TOUR[state.tourIdx];
     const dur = stepDur(s);
+    const manual = state.cycleManual || state.erectManual;
     if (state.playing) {
       state.tourT += dt;
       if (state.tourT >= dur) goToStep(state.tourIdx + 1);
-    } else if (!state.cycleManual && state.tourT < dur) state.tourT = Math.min(dur, state.tourT + dt);  // Station läuft auch ohne Rundgang ab
-    // Zyklustag: Station spielt ihren Abschnitt ab, der Regler übernimmt bei Handbedienung
-    if (state.cyclePlaying) setDay(state.day + dt * 1.1 >= 29 ? 1 : state.day + dt * 1.1);
-    else if (!state.cycleManual && s.cycle) {
-      const k = clamp(state.tourT / (dur * 0.85), 0, 1);
-      setDay(lerp(s.cycle[0], s.cycle[1], s.cycle[0] === s.cycle[1] ? 0 : easeInOut(k)));
-    }
+    } else if (!manual && state.tourT < dur) state.tourT = Math.min(dur, state.tourT + dt);  // Station läuft auch ohne Rundgang ab
     const prog = (state.tourIdx + Math.min(1, state.tourT / dur)) / TOUR.length;
     const scrub = $('scrub');
     if (document.activeElement !== scrub) scrub.value = String(Math.round(prog * TOUR.length * 1000));
@@ -983,20 +1184,50 @@ function tick() {
       b.style.width = Math.min(100, p) + '%';
     });
 
-    // Zyklus → Organe
-    const cs = cycleState(state.day, state.scene);
-    for (const o of folNodes) o.scale.setScalar(Math.max(0.001, cs.fol));
-    for (const o of clNodes) {
-      o.scale.setScalar(Math.max(0.001, cs.cl));
-      if (!state.natural) o.material.color.copy(o.userData.baseColor).lerp(CL_FADE, cs.clFade * 0.85);
+    // weiblich: Zyklustag → Organe
+    const wr = MODELS.w.rec;
+    let cs = null;
+    if (wr && femaleActive()) {
+      if (state.cyclePlaying) setDay(state.day + dt * 1.1 >= 29 ? 1 : state.day + dt * 1.1);
+      else if (!state.cycleManual && s.cycle) {
+        const k = clamp(state.tourT / (dur * 0.85), 0, 1);
+        setDay(lerp(s.cycle[0], s.cycle[1], s.cycle[0] === s.cycle[1] ? 0 : easeInOut(k)));
+      }
     }
-    for (const o of endoNodes) {
-      o.morphTargetInfluences[0] = cs.endo;
-      if (!state.natural && !o.userData.cap) o.material.color.copy(SCHLEIM).lerp(BLUT, cs.bleeding * 0.8);
+    if (wr) {
+      cs = cycleState(femaleActive() ? state.day : 10, femaleActive() ? state.scene : 'zyklus');
+      for (const o of wr.folNodes) o.scale.setScalar(Math.max(0.001, cs.fol));
+      for (const o of wr.clNodes) {
+        o.scale.setScalar(Math.max(0.001, cs.cl));
+        if (!state.natural) o.material.color.copy(o.userData.baseColor).lerp(CL_FADE, cs.clFade * 0.85);
+      }
+      for (const o of wr.endoNodes) {
+        o.morphTargetInfluences[0] = cs.endo;
+        if (!state.natural && !o.userData.cap) o.material.color.copy(SCHLEIM).lerp(BLUT, cs.bleeding * 0.8);
+      }
+    }
+    // männlich: Erektion → Morph-Targets und Farbe der Schwellkörper
+    const mr = MODELS.m.rec;
+    if (mr) {
+      if (maleActive()) {
+        if (state.erectPlaying) {
+          let e = state.erect + state.erectDir * dt * 0.35;
+          if (e >= 1) { e = 1; state.erectDir = -1; }
+          if (e <= 0) { e = 0; state.erectDir = 1; }
+          setErect(e);
+        } else if (!state.erectManual && s.erect) {
+          const k = clamp(state.tourT / (dur * 0.8), 0, 1);
+          setErect(lerp(s.erect[0], s.erect[1], s.erect[0] === s.erect[1] ? 0 : easeInOut(k)));
+        }
+      }
+      const e = state.model === 'v' ? 0 : state.erect;
+      const [i1, i2] = erectInfluences(e);
+      for (const o of mr.erectNodes) { o.morphTargetInfluences[0] = i1; o.morphTargetInfluences[1] = i2; }
+      if (!state.natural) for (const o of mr.meshes) if (o.userData.erectile) o.material.color.copy(o.userData.baseColor).lerp(ERECT_TINT, e * 0.35);
     }
     if (frame % 3 === 0) applyVisibility();
 
-    // Röntgen
+    // Röntgen und Hervorhebung
     state.xrayAmt = damp(state.xrayAmt, state.xray ? 1 : 0, 6, dt);
     const op = 1 - 0.82 * state.xrayAmt;
     const pulseT = 0.5 + 0.5 * Math.sin(time * 3.2);
@@ -1014,7 +1245,11 @@ function tick() {
       else m.emissive.setRGB(0, 0, 0);
     }
     for (const a of state.highlight) for (const o of a.list) if (o.userData.shell && state.xrayAmt > 0.01) o.material.opacity = Math.max(o.material.opacity, 0.5);
-    updateFx(dt, time, cs);
+    if (wr) {
+      if (femaleActive()) updateFx(dt, time, cs);
+      else hideFx();
+    }
+    if (mr) updateSpermFx(time);
   }
 
   // Kameraflug
@@ -1033,7 +1268,7 @@ function tick() {
   }
   controls.update();
 
-  if (meshes.length) {
+  if (state.model) {
     updateHotspots();
     state.bodyAmt = damp(state.bodyAmt, state.koerper ? 1 : 0, 5, dt);
     for (const o of bodyNodes) o.material.uniforms.uOpacity.value = state.bodyAmt;
@@ -1051,13 +1286,36 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
+function hideFx() {
+  if (!fx.eggSprite) return;
+  fx.eggSprite.visible = fx.halo.visible = false;
+  for (const p of fx.sperms) p.s.visible = false;
+  for (const p of fx.drops) p.s.visible = false;
+  fx.tag.classList.add('gone');
+}
+
+// Ankerpunkt einer Beschriftung (bei beweglichen Teilen des Penis zwischen den Stellungen überblendet)
+const _a0 = new THREE.Vector3(), _a1 = new THREE.Vector3();
+function anchorPos(an, out) {
+  const meta = an.rec.meta;
+  out.fromArray(meta.anchors[an.name]);
+  const half = meta.marks?.ankerHalb?.[an.name], stiff = meta.marks?.ankerSteif?.[an.name];
+  if (an.rec.key === 'm' && half && stiff && state.model === 'm') {
+    const e = state.erect;
+    if (e < 0.5) out.lerp(_a0.fromArray(half), 2 * e);
+    else out.copy(_a0.fromArray(half)).lerp(_a1.fromArray(stiff), 2 * e - 1);
+  }
+  return out.add(an.rec.group.position);
+}
+
 function updateHotspots() {
   const doOcc = frame % 6 === 0;
   const pickSet = doOcc ? pickables() : null;
   const s = TOUR[state.tourIdx];
   for (const h of hotspots) {
     const a = h.a;
-    let gone = !a.list.some((o) => o.visible) || (h.scaled && h.scaled.scale.x < 0.12);
+    anchorPos(h.an, h.pos);
+    let gone = !a.list.some((o) => o.visible && o.userData.rec === h.an.rec) || (h.scaled && h.scaled.scale.x < 0.12);
     if (a.parent && !(state.selected === a || state.selected?.id === a.parent || state.highlight.includes(a))) gone = true;
     if (s?.hideHotspots && state.selected !== a) gone = true;
     // Während einer Station nur die besprochenen Strukturen markieren
@@ -1094,9 +1352,14 @@ addEventListener('resize', () => {
 });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
+// ------------------------------------------------------------------ Start
+computeHome();
+buildStaticUI();
+const startKey = { m: 'm', v: 'v' }[new URLSearchParams(location.search).get('m')] || 'w';
+setModel(startKey).then(() => console.info(`Modell bereit nach ${Math.round(performance.now())} ms`));
 requestAnimationFrame(tick);
 // Für Tests in der Browser-Konsole
-window.__modell = { state, goToStep, setDay, setCut, select, meshes };
+window.__modell = { state, goToStep, setDay, setErect, setCut, select, setModel, get meshes() { return meshes; } };
 
 if ('serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

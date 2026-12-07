@@ -69,9 +69,10 @@ def coll(name):
     return COLL[name]
 
 
-def make_object(name, V, F, mat, collection, origin=None, shape=None):
+def make_object(name, V, F, mat, collection, origin=None, shape=None, shapes=None):
     """Mesh-Objekt aus Vertex-/Dreiecks-Arrays. origin: Objektursprung (Vertices relativ dazu).
-    shape: zweite Vertexliste gleicher Länge → Shape Key „Dick“ (wird zum glTF-Morph-Target)."""
+    shape: zweite Vertexliste gleicher Länge → Shape Key „Dick“ (wird zum glTF-Morph-Target);
+    shapes: Liste [(Name, Vertexliste), …] für mehrere Shape Keys."""
     V = np.asarray(V, dtype=np.float64)
     o_loc = np.zeros(3) if origin is None else np.asarray(origin, dtype=np.float64)
     me = bpy.data.meshes.new(name)
@@ -82,11 +83,13 @@ def make_object(name, V, F, mat, collection, origin=None, shape=None):
     o = bpy.data.objects.new(name, me)
     o.location = tuple(o_loc)
     coll(collection).objects.link(o)
-    if shape is not None:
+    keys = list(shapes or []) + ([("Dick", shape)] if shape is not None else [])
+    if keys:
         o.shape_key_add(name="Basis", from_mix=False)
-        k = o.shape_key_add(name="Dick", from_mix=False)
-        S = np.asarray(shape, dtype=np.float64) - o_loc
-        k.data.foreach_set("co", S.ravel().tolist())
+        for kname, coords in keys:
+            k = o.shape_key_add(name=kname, from_mix=False)
+            S = np.asarray(coords, dtype=np.float64) - o_loc
+            k.data.foreach_set("co", S.ravel().tolist())
     return o
 
 
