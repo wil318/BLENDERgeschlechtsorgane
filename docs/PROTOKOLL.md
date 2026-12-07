@@ -84,17 +84,17 @@ Laufendes Arbeitsprotokoll (neueste Einträge unten).
 
 ### Planung (mit der Lehrkraft abgestimmt)
 - Ein Projekt, ein Viewer: Umschalter Weiblich · Männlich · Vergleich; Modelle werden erst bei Bedarf geladen.
-- Erektions-Regler (entspannt ↔ versteift), Mythen: Penisgröße/Männlichkeit, „Samenstau macht krank“; Vergleich nebeneinander; Arbeitsblatt später.
+- Erektions-Regler (entspannt ↔ versteift), Mythen: Penisgröße/Männlichkeit, „Spermienstau macht krank“; Vergleich nebeneinander; Arbeitsblatt später.
 
 ### Umsetzung
 - `blender/gemeinsam.py`: gemeinsame Bausteine aus dem weiblichen Skript ausgelagert (Ergebnis des weiblichen Modells unverändert: gleiche Dateigröße, gleiche Abstände). Becken und Körperumriss mit Schalter `maennlich` (schmaleres, höheres Becken mit engerem Schambogen; weniger Taille, schmalere Hüfte).
 - `blender/build_maennlich.py`:
-  - Blase + Prostata + Harn-Samen-Röhre + Cowper-Drüsen + gelappte Bläschendrüsen als ein Feld; Frontalschnitt durch die Prostata.
+  - Blase + Prostata + Harn-Spermien-Röhre + Cowper-Drüsen + gelappte Bläschendrüsen als ein Feld; Frontalschnitt durch die Prostata.
   - Hoden: weiße Hülle, Läppchen durch fächerförmige Scheidewände vom Mittelfell aus, gewundene Kanälchen als Oberflächenstruktur; Nebenhoden als gewundener Gang. Im Seitenschnitt wird der linke Hoden längs durch seine Mitte geschnitten (Schulbuchansicht).
   - Hodensack: dünne Haut mit Scheidewand (im Seitenschnitt ohne, damit der Hoden sichtbar bleibt), oben offen.
-  - Samenleiter: Nebenhoden → Samenstrang → Leistenkanal → über den Beckenrand → seitlich der Blase → Ampulle → Spritzkanälchen in der Prostata.
+  - Spermienleiter: Nebenhoden → Spermienstrang → Leistenkanal → über den Beckenrand → seitlich der Blase → Ampulle → Spritzkanälchen in der Prostata.
   - Penis-Wurzel fest (Schwellkörper-Schenkel am Schambogen, Zwiebel des Harnröhrenschwellkörpers); beweglicher Teil als Röhren in drei Stellungen mit gleicher Topologie → Shape Keys. Vorhaut liegt entspannt eng an der Eichel (kleine Öffnung), versteift zurückgeschoben.
-  - Abstandsprüfungen im Build: Samenleiter ↔ Becken ≥ 4 mm (zuerst lief er durch den Schambeinast → über den Beckenrand geführt), Nebenhoden ↔ Hodensack.
+  - Abstandsprüfungen im Build: Spermienleiter ↔ Becken ≥ 4 mm (zuerst lief er durch den Schambeinast → über den Beckenrand geführt), Nebenhoden ↔ Hodensack.
 - Viewer: Modell-Register, Paare im Vergleich, Erektions-Panel (Morph-Targets stückweise linear zwischen drei Stellungen, Schwellkörper färben sich dunkler), Spermien-Sprites entlang des Wegs (bei Erektion der Weg durch den versteiften Penis), Beschriftungsanker wandern mit der Erektion, Sprung-Knopf zwischen Modellen.
 
 ### Bewusste Vereinfachungen (männlich)
@@ -102,7 +102,7 @@ Laufendes Arbeitsprotokoll (neueste Einträge unten).
 | --- | --- |
 | Erektion | Überblendung zwischen drei Stellungen, keine echte Simulation des Blutflusses |
 | Hoden | Läppchen schematisch (≈ 10 statt ≈ 250), Kanälchen nur als Struktur angedeutet |
-| Samenstrang | nur der Samenleiter, ohne Blutgefäße und Muskel |
+| Spermienstrang | nur der Spermienleiter, ohne Blutgefäße und Muskel |
 | Spermien | stark vergrößert, viel zu wenige |
 | Drüsen | Spritzkanälchen nicht einzeln dargestellt; Lusttropfen nur im Text |
-| Vergleich | Entsprechungen nach der Embryonalentwicklung; „Harnröhre ↔ Harn-Samen-Röhre“ ist ein Vergleich, keine Entsprechung im engeren Sinn |
+| Vergleich | Entsprechungen nach der Embryonalentwicklung; „Harnröhre ↔ Harn-Spermien-Röhre“ ist ein Vergleich, keine Entsprechung im engeren Sinn |

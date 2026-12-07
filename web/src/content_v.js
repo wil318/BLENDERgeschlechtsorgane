@@ -9,7 +9,7 @@ export const PAIRS = [
   },
   {
     id: 'v_eichel', w: 'eichel', m: 'eichel', title: 'Kitzlereichel ↔ Eichel', kicker: 'aus dem Genitalhöcker', color: '#d46ad8',
-    text: 'Kitzler und Penis entwickeln sich aus demselben Höcker. Die Eichel ist bei beiden besonders dicht mit Nervenenden besetzt. Beim Penis mündet an ihrer Spitze die Harn-Samen-Röhre, beim Kitzler liegt die Harnröhrenöffnung getrennt im Scheidenvorhof.',
+    text: 'Kitzler und Penis entwickeln sich aus demselben Höcker. Die Eichel ist bei beiden besonders dicht mit Nervenenden besetzt. Beim Penis mündet an ihrer Spitze die Harn-Spermien-Röhre, beim Kitzler liegt die Harnröhrenöffnung getrennt im Scheidenvorhof.',
     facts: [['Nervenenden', 'sehr viele ↔ sehr viele'], ['Harnröhre', 'getrennt ↔ mündet in der Eichel']],
   },
   {
@@ -19,8 +19,8 @@ export const PAIRS = [
   },
   {
     id: 'v_vorhof', w: 'schwellkoerper', m: 'harnroehrenschwellkoerper', title: 'Vorhofschwellkörper ↔ Harnröhrenschwellkörper', kicker: 'Schwellkörper', color: '#7273e0',
-    text: 'Die Vorhofschwellkörper liegen beiderseits von Scheiden- und Harnröhrenöffnung. Beim Mann sind die entsprechenden Anlagen zu einem Schwellkörper verschmolzen, der die Harn-Samen-Röhre umgibt.',
-    facts: [['Anzahl', '2 ↔ 1 (verschmolzen)'], ['umgibt', 'Scheidenvorhof ↔ Harn-Samen-Röhre']],
+    text: 'Die Vorhofschwellkörper liegen beiderseits von Scheiden- und Harnröhrenöffnung. Beim Mann sind die entsprechenden Anlagen zu einem Schwellkörper verschmolzen, der die Harn-Spermien-Röhre umgibt.',
+    facts: [['Anzahl', '2 ↔ 1 (verschmolzen)'], ['umgibt', 'Scheidenvorhof ↔ Harn-Spermien-Röhre']],
   },
   {
     id: 'v_vorhaut', w: 'vorhaut', m: 'vorhaut', title: 'Kitzlervorhaut ↔ Vorhaut', kicker: 'schützende Hautfalte', color: '#eaa6cf',
@@ -34,11 +34,11 @@ export const PAIRS = [
   },
   {
     id: 'v_innen', w: 'kleine', m: 'harnroehrenschwellkoerper', title: 'Innere Vulvalippen ↔ Unterseite des Penis', kicker: 'aus den Genitalfalten', color: '#e889ad',
-    text: 'Die Falten, aus denen bei der Frau die inneren Vulvalippen werden, schließen sich beim Mann zur Unterseite des Penis – und umhüllen dabei die Harn-Samen-Röhre.',
+    text: 'Die Falten, aus denen bei der Frau die inneren Vulvalippen werden, schließen sich beim Mann zur Unterseite des Penis – und umhüllen dabei die Harn-Spermien-Röhre.',
     facts: [['bei der Frau', 'zwei Falten um den Vorhof'], ['beim Mann', 'verschlossen, Harnröhre im Penis']],
   },
   {
-    id: 'v_harnroehre', w: 'harnroehre', m: 'harnsamenroehre', title: 'Harnröhre ↔ Harn-Samen-Röhre', kicker: 'Vergleich (keine Entsprechung im engeren Sinn)', color: '#e5b443',
+    id: 'v_harnroehre', w: 'harnroehre', m: 'harnsamenroehre', title: 'Harnröhre ↔ Harn-Spermien-Röhre', kicker: 'Vergleich (keine Entsprechung im engeren Sinn)', color: '#e5b443',
     text: 'Bei der Frau ist die Harnröhre kurz und nur für den Urin da. Beim Mann ist sie lang und führt Urin und Sperma.',
     facts: [['Länge', '≈ 3–4 cm ↔ ≈ 20 cm'], ['führt', 'Urin ↔ Urin und Sperma']],
   },
@@ -71,7 +71,7 @@ export const TOUR = [
   },
   {
     id: 'v_vorhof', title: 'Vorhofschwellkörper und Harnröhrenschwellkörper', kicker: 'Schwellkörper',
-    text: 'Zwei Schwellkörper neben dem Scheidenvorhof – ein Schwellkörper um die Harn-Samen-Röhre: Auch sie gehören zusammen.',
+    text: 'Zwei Schwellkörper neben dem Scheidenvorhof – ein Schwellkörper um die Harn-Spermien-Röhre: Auch sie gehören zusammen.',
     aufgabe: 'Markiert ist ein Paar einander entsprechender Organe.',
     aufgabeNotes: [['frage', 'Was haben die markierten Organe gemeinsam?']],
     view: { az: 160, el: -12, d: 60, t: [0, -10, -4] }, cut: 'G', umg: false, becken: false, highlight: ['v_vorhof'],
@@ -86,14 +86,14 @@ export const TOUR = [
   },
   {
     id: 'v_harnroehre', title: 'Harnröhre', kicker: 'Unterschied',
-    text: 'Ein wichtiger Unterschied: Bei der Frau gibt es drei getrennte Öffnungen (Harnröhre, Scheide, After), beim Mann zwei (Harn-Samen-Röhre, After).',
+    text: 'Ein wichtiger Unterschied: Bei der Frau gibt es drei getrennte Öffnungen (Harnröhre, Scheide, After), beim Mann zwei (Harn-Spermien-Röhre, After).',
     aufgabe: 'Markiert sind die Harnröhren. Schalte auf „Seite“.',
     aufgabeNotes: [['frage', 'Vergleiche Länge und Aufgaben der beiden Harnröhren.']],
     view: { az: 90, el: 4, d: 64, t: [0, -8, -2] }, cut: 'S', umg: true, becken: false, highlight: ['v_harnroehre'],
   },
   {
     id: 'v_ohne', title: 'Was keine Entsprechung hat', kicker: 'Unterschiede',
-    text: 'Gebärmutter, Eileiter und der obere Teil der Scheide entstehen aus Anlagen, die beim Mann zurückgebildet werden. Umgekehrt bilden sich Samenleiter und Bläschendrüsen bei der Frau zurück.',
+    text: 'Gebärmutter, Eileiter und der obere Teil der Scheide entstehen aus Anlagen, die beim Mann zurückgebildet werden. Umgekehrt bilden sich Spermienleiter und Bläschendrüsen bei der Frau zurück.',
     aufgabe: 'Suche Organe, die es nur in einem der beiden Modelle gibt.',
     aufgabeNotes: [['frage', 'Nenne je zwei Organe, die es nur bei Frauen bzw. nur bei Männern gibt.']],
     view: { az: 180, el: 6, d: 70, t: [0, -8, -2] }, cut: 'G', umg: false, becken: false, highlight: [],

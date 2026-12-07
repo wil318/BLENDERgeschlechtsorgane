@@ -184,7 +184,8 @@ function loadModel(key) {
 // ------------------------------------------------------------------ Materialien
 // Hüllen werden im Röntgenmodus durchsichtig (Blick auf Eizelle, Follikel, Schleimhaut, Schwellkörper, Hoden)
 const SHELL = new Set(['Gebaermutter', 'Gebaermutterhals', 'Scheide', 'Eierstock', 'Eileiter', 'Blase', 'Harnroehre', 'Enddarm',
-  'GrosseLippen', 'KleineLippen', 'Vorhof', 'Kitzlervorhaut', 'Hodensack', 'Penis', 'Vorhaut', 'Prostata']);
+  'GrosseLippen', 'KleineLippen', 'Vorhof', 'Kitzlervorhaut', 'Hodensack', 'Penis', 'Vorhaut', 'Prostata',
+  'Nebenhoden', 'Samenleiter', 'HarnSamenRoehre']);
 // Schnittflächen dieser Organe treten hinter eingeschlossene Strukturen zurück (Follikel im Eierstock usw.)
 const CONTAINER = new Set(['Eierstock', 'Gebaermutter', 'Gebaermutterhals', 'Scheide', 'Penis', 'Hodensack']);
 const NATURAL = {
@@ -1123,7 +1124,6 @@ const markU = (mk, name) => (name === 'start' ? 0 : name === 'ende' ? 1 : mk[nam
 function updateSpermFx(time) {
   const s = TOUR[state.tourIdx];
   const on = maleActive() && s?.sperm;
-  let tagPos = null;
   const pose = state.erect > 0.6 ? 'steif' : 'schlaff';
   const camRight = _q.set(1, 0, 0).applyQuaternion(camera.quaternion);
   for (const p of mfx.sprites || []) {
@@ -1142,12 +1142,15 @@ function updateSpermFx(time) {
     p.s.material.opacity = Math.min(1, k * 8, (1 - k) * 8);
     p.s.scale.setScalar(0.55 * clamp(currentDist() / 26, 0.5, 1.5));
     p.s.visible = true;
-    if (!tagPos && k > 0.35 && k < 0.6) tagPos = p.s.position.clone();
   }
   if (!mfx.tag) return;
-  let gone = !tagPos;
-  if (tagPos) {
-    _v.copy(tagPos).project(camera);
+  // Beschriftung fest in der Mitte des Wegabschnitts (springt nicht mit einzelnen Spermien mit)
+  let gone = !on;
+  if (on) {
+    const mk = mfx.marks[pose];
+    const um = (markU(mk, s.sperm[0]) + markU(mk, s.sperm[1])) / 2;
+    mfx.paths[pose].getPointAt(clamp(um, 0, 0.999), _v);
+    _v.applyMatrix4(MODELS.m.rec.group.matrixWorld).project(camera);
     gone = _v.z > 1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05;
     if (!gone) mfx.tag.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
   }

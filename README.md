@@ -4,7 +4,7 @@ Interaktives 3D-Lehrmodell der **weiblichen und männlichen Geschlechtsorgane** 
 
 **Weiblich** (Weg der Eizelle): Eierstöcke mit Follikeln und Gelbkörper, Eileiter mit Trichter und Fransen, Gebärmutter mit Schleimhaut, Gebärmutterhals, Scheide, Scheidenkranz, Scheidenvorhof, innere und äußere Vulvalippen (kleine und große Schamlippen) und der **vollständige Kitzler** (Eichel, Vorhaut, Schaft, Schenkel, Vorhofschwellkörper). Zur Orientierung kommen Harnblase, Harnröhre, Enddarm und ein schematisches Becken dazu.
 
-**Männlich** (Weg der Spermien): Hoden mit Läppchen und Kanälchen, Nebenhoden, Samenleiter (durch den Leistenkanal), Bläschendrüsen, Prostata, Cowper-Drüsen, Harn-Samen-Röhre, Penis mit Eichel, Vorhaut, zwei Penisschwellkörpern und Harnröhrenschwellkörper, Hodensack; dazu Blase, Enddarm, männliches Becken. **Erektions-Regler** (entspannt ↔ versteift). Rundgang in 14 Stationen bis zum Samenerguss, mit Sprung zur Station „Befruchtung“ im weiblichen Modell, Hoden abtasten und zwei Mythen.
+**Männlich** (Weg der Spermien): Hoden mit Läppchen und Kanälchen, Nebenhoden, Spermienleiter (durch den Leistenkanal), Bläschendrüsen, Prostata, Cowper-Drüsen, Harn-Spermien-Röhre, Penis mit Eichel, Vorhaut, zwei Penisschwellkörpern und Harnröhrenschwellkörper, Hodensack; dazu Blase, Enddarm, männliches Becken. **Erektions-Regler** (entspannt ↔ versteift). Rundgang in 14 Stationen bis zum Spermienerguss, mit Sprung zur Station „Befruchtung“ im weiblichen Modell, Hoden abtasten und zwei Mythen.
 
 **Vergleich**: beide Modelle nebeneinander (weiblich links, männlich rechts). Die Strukturliste zeigt Paare aus derselben Anlage (z. B. Eierstock ↔ Hoden, Kitzler ↔ Penisschwellkörper, äußere Vulvalippen ↔ Hodensack); ein Klick markiert beide.
 

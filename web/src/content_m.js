@@ -31,45 +31,45 @@ export const ANNOTATIONS = [
     id: 'nebenhoden', title: 'Nebenhoden', kicker: 'Reifung und Speicher', color: '#e8954f',
     meshes: ['M_Nebenhoden_'], anchor: 'M_Nebenhoden_L',
     text:
-      'Der Nebenhoden liegt wie eine Haube hinten auf dem Hoden. Er besteht aus einem einzigen, stark gewundenen Gang. Hier reifen die Spermien weiter, werden beweglich und bis zum Samenerguss gespeichert. ' +
+      'Der Nebenhoden liegt wie eine Haube hinten auf dem Hoden. Er besteht aus einem einzigen, stark gewundenen Gang. Hier reifen die Spermien weiter, werden beweglich und bis zum Spermienerguss gespeichert. ' +
       'Beim Abtasten fühlt er sich wie ein weicher Strang an – das ist normal.',
     facts: [['Länge des Gangs', '≈ 6 m (aufgeknäuelt)'], ['Aufgabe', 'Reifung, Speicherung'], ['Durchlauf', 'einige Tage bis zwei Wochen']],
   },
   {
-    id: 'samenleiter', title: 'Samenleiter', kicker: 'paarig · Weg der Spermien', color: '#f08a5d',
-    meshes: ['M_Samenleiter_'], anchor: 'M_Samenleiter_L',
+    id: 'samenleiter', title: 'Spermienleiter', kicker: 'paarig · Weg der Spermien', color: '#f08a5d',
+    meshes: ['M_Spermienleiter_'], anchor: 'M_Spermienleiter_L',
     text:
-      'Ein dünner, muskulöser Schlauch führt die Spermien vom Nebenhoden durch den Leistenkanal in den Bauchraum, seitlich an der Harnblase vorbei nach hinten. Sein erweitertes Ende (Ampulle) mündet in der Prostata in die Harn-Samen-Röhre. ' +
-      'Beim Samenerguss ziehen sich seine Muskeln wellenförmig zusammen und schieben die Spermien vorwärts.',
+      'Ein dünner, muskulöser Schlauch führt die Spermien vom Nebenhoden durch den Leistenkanal in den Bauchraum, seitlich an der Harnblase vorbei nach hinten. Sein erweitertes Ende (Ampulle) mündet in der Prostata in die Harn-Spermien-Röhre. ' +
+      'Beim Spermienerguss ziehen sich seine Muskeln wellenförmig zusammen und schieben die Spermien vorwärts.',
     facts: [['Länge', '≈ 30–45 cm'], ['Weg', 'Leistenkanal → Blase → Prostata'], ['Antrieb', 'Muskelwellen']],
   },
   {
     id: 'blaeschendruese', title: 'Bläschendrüse', kicker: 'paarig · Teil des Spermas', color: '#8cc66a',
     meshes: ['M_Blaeschendruese_'], anchor: 'M_Blaeschendruese_L',
     text:
-      'Die beiden gelappten Drüsen liegen hinter der Harnblase. Sie bilden den größten Teil der Samenflüssigkeit. Sie enthält Fruchtzucker – Energie für die Spermien auf ihrem langen Weg.',
+      'Die beiden gelappten Drüsen liegen hinter der Harnblase. Sie bilden den größten Teil der Flüssigkeit im Sperma. Sie enthält Fruchtzucker – Energie für die Spermien auf ihrem langen Weg.',
     facts: [['Anteil am Sperma', '≈ 60–70 %'], ['enthält', 'Fruchtzucker'], ['Lage', 'hinter der Harnblase']],
   },
   {
     id: 'prostata', title: 'Prostata', kicker: 'Vorsteherdrüse', color: '#4fb3a6',
     meshes: ['M_Prostata'], anchor: 'M_Prostata',
     text:
-      'Die kastaniengroße Drüse umschließt die Harn-Samen-Röhre direkt unter der Harnblase. Ihre dünnflüssige Absonderung macht die Spermien beweglicher. Ihre Muskeln helfen beim Samenerguss mit.',
+      'Die kastaniengroße Drüse umschließt die Harn-Spermien-Röhre direkt unter der Harnblase. Ihre dünnflüssige Absonderung macht die Spermien beweglicher. Ihre Muskeln helfen beim Spermienerguss mit.',
     facts: [['Größe', '≈ 4 × 3 × 2 cm (Kastanie)'], ['Anteil am Sperma', '≈ 20–30 %'], ['Lage', 'unter der Harnblase, vor dem Enddarm']],
   },
   {
     id: 'cowper', title: 'Cowper-Drüse', kicker: 'paarig · erbsengroß', color: '#7fd3c3',
     meshes: ['M_CowperDruese_'], anchor: 'M_CowperDruese_L',
     text:
-      'Zwei erbsengroße Drüsen geben bei sexueller Erregung schon vor dem Samenerguss einen klaren Tropfen ab (Lusttropfen). Er reinigt die Harn-Samen-Röhre und macht die Eichel feucht. ' +
+      'Zwei erbsengroße Drüsen geben bei sexueller Erregung schon vor dem Spermienerguss einen klaren Tropfen ab (Lusttropfen). Er reinigt die Harn-Spermien-Röhre und macht die Eichel feucht. ' +
       'Auch dieser Tropfen kann Spermien enthalten – „Aufpassen“ schützt deshalb nicht sicher vor einer Schwangerschaft.',
     facts: [['Größe', 'erbsengroß'], ['Absonderung', 'Lusttropfen'], ['Wichtig', 'kann Spermien enthalten']],
   },
   {
-    id: 'harnsamenroehre', title: 'Harn-Samen-Röhre', kicker: 'gemeinsamer Weg', color: '#e5b443',
+    id: 'harnsamenroehre', title: 'Harn-Spermien-Röhre', kicker: 'gemeinsamer Weg', color: '#e5b443',
     meshes: ['M_HarnSamenRoehre'], anchor: 'M_HarnSamenRoehre',
     text:
-      'Die Röhre führt von der Harnblase durch Prostata und Penis bis zur Öffnung an der Eichel. Durch sie fließt Urin – oder beim Samenerguss Sperma, aber nie beides gleichzeitig: Bei einer Erektion verschließt ein Muskel den Ausgang der Blase.',
+      'Die Röhre führt von der Harnblase durch Prostata und Penis bis zur Öffnung an der Eichel. Durch sie fließt Urin – oder beim Spermienerguss Sperma, aber nie beides gleichzeitig: Bei einer Erektion verschließt ein Muskel den Ausgang der Blase.',
     facts: [['Länge', '≈ 20 cm'], ['bei der Frau', 'Harnröhre ≈ 3–4 cm, getrennt von der Scheide'], ['Mündung', 'an der Spitze der Eichel']],
   },
   // ------------------------------------------------------------- äußere Geschlechtsorgane
@@ -77,14 +77,14 @@ export const ANNOTATIONS = [
     id: 'penis', title: 'Penis', kicker: 'Glied', color: '#dba596',
     meshes: ['M_Penis_', 'M_Eichel', 'M_Vorhaut', 'M_Penisschwellkoerper', 'M_Harnroehrenschwellkoerper'], anchor: 'M_Penis',
     text:
-      'Der Penis besteht aus Schaft und Eichel. Im Inneren liegen drei Schwellkörper: zwei Penisschwellkörper oben und der Harnröhrenschwellkörper unten, der die Harn-Samen-Röhre umgibt. ' +
+      'Der Penis besteht aus Schaft und Eichel. Im Inneren liegen drei Schwellkörper: zwei Penisschwellkörper oben und der Harnröhrenschwellkörper unten, der die Harn-Spermien-Röhre umgibt. ' +
       'Bei sexueller Erregung füllen sich die Schwellkörper mit Blut und der Penis wird steif. Länge, Dicke, Form und Krümmung sind sehr verschieden – das ist normal.',
     facts: [['entspannt', 'sehr unterschiedlich lang'], ['versteift (Durchschnitt)', '≈ 13 cm'], ['Schwellkörper', '3'], ['entspricht bei der Frau', 'dem Kitzler']],
   },
   {
     id: 'eichel', title: 'Eichel', kicker: 'vorderes Ende des Penis', color: '#d46ad8', parent: 'penis',
     meshes: ['M_Eichel'], anchor: 'M_Eichel',
-    text: 'Die Eichel ist das verdickte vordere Ende des Harnröhrenschwellkörpers. Sie ist besonders dicht mit Nervenenden besetzt. An ihrer Spitze mündet die Harn-Samen-Röhre.',
+    text: 'Die Eichel ist das verdickte vordere Ende des Harnröhrenschwellkörpers. Sie ist besonders dicht mit Nervenenden besetzt. An ihrer Spitze mündet die Harn-Spermien-Röhre.',
     facts: [['Rand', 'Eichelkranz'], ['entspricht bei der Frau', 'der Kitzlereichel']],
   },
   {
@@ -104,11 +104,11 @@ export const ANNOTATIONS = [
     facts: [['Anzahl', '2'], ['Füllung', 'Blut'], ['Ansatz', 'Schambogen'], ['entspricht bei der Frau', 'Kitzlerschaft und -schenkeln']],
   },
   {
-    id: 'harnroehrenschwellkoerper', title: 'Harnröhrenschwellkörper', kicker: 'umgibt die Harn-Samen-Röhre', color: '#7273e0', parent: 'penis', layer: 'inner', cut: 'S',
+    id: 'harnroehrenschwellkoerper', title: 'Harnröhrenschwellkörper', kicker: 'umgibt die Harn-Spermien-Röhre', color: '#7273e0', parent: 'penis', layer: 'inner', cut: 'S',
     meshes: ['M_Harnroehrenschwellkoerper'], anchor: 'M_Harnroehrenschwellkoerper',
     text:
-      'Der dritte Schwellkörper liegt unten im Penis und umschließt die Harn-Samen-Röhre. Er wird bei der Erektion weniger prall, damit die Röhre für das Sperma offen bleibt. Vorn bildet er die Eichel, hinten eine Verdickung im Damm.',
-    facts: [['Anzahl', '1'], ['umschließt', 'die Harn-Samen-Röhre'], ['entspricht bei der Frau', 'den Vorhofschwellkörpern']],
+      'Der dritte Schwellkörper liegt unten im Penis und umschließt die Harn-Spermien-Röhre. Er wird bei der Erektion weniger prall, damit die Röhre für das Sperma offen bleibt. Vorn bildet er die Eichel, hinten eine Verdickung im Damm.',
+    facts: [['Anzahl', '1'], ['umschließt', 'die Harn-Spermien-Röhre'], ['entspricht bei der Frau', 'den Vorhofschwellkörpern']],
   },
   {
     id: 'hodensack', title: 'Hodensack', kicker: 'Haut mit Muskelschicht', color: '#d6a58e',
@@ -143,7 +143,7 @@ export const ERECTION_LABELS = [[0.25, 'entspannt'], [0.75, 'halb versteift'], [
 export const TOUR = [
   {
     id: 'm_lage', title: 'Wo liegen die Organe?', kicker: 'Überblick',
-    text: 'Die Hoden liegen außerhalb des Bauchraums im Hodensack, der Penis vor dem Schambein. Im Becken liegen Bläschendrüsen und Prostata – direkt an der Harnblase und vor dem Enddarm. Samenleiter verbinden Hoden und Prostata.',
+    text: 'Die Hoden liegen außerhalb des Bauchraums im Hodensack, der Penis vor dem Schambein. Im Becken liegen Bläschendrüsen und Prostata – direkt an der Harnblase und vor dem Enddarm. Spermienleiter verbinden Hoden und Prostata.',
     aufgabe: 'Drehe das Modell und schaue es von allen Seiten an.',
     aufgabeNotes: [
       ['beobachte', 'Welche Geschlechtsorgane liegen außerhalb des Körpers, welche im Becken?'],
@@ -153,8 +153,8 @@ export const TOUR = [
     show: ['hoden', 'samenleiter', 'blaeschendruese', 'prostata', 'penis', 'blase', 'enddarm', 'becken'],
   },
   {
-    id: 'm_schnitt', title: 'Harnweg und Samenweg', kicker: 'Seitenschnitt',
-    text: 'Im Schnitt durch die Körpermitte sieht man: Urin und Sperma verlassen den Körper durch dieselbe Röhre, die Harn-Samen-Röhre. Dahinter liegen Prostata und Enddarm.',
+    id: 'm_schnitt', title: 'Harnweg und Spermienweg', kicker: 'Seitenschnitt',
+    text: 'Im Schnitt durch die Körpermitte sieht man: Urin und Sperma verlassen den Körper durch dieselbe Röhre, die Harn-Spermien-Röhre. Dahinter liegen Prostata und Enddarm.',
     aufgabe: 'Das Modell ist in der Mitte durchgeschnitten. Du blickst von rechts auf die Schnittfläche.',
     aufgabeNotes: [
       ['beobachte', 'Verfolge die markierte Röhre von der Harnblase bis zur Spitze des Penis.'],
@@ -177,21 +177,21 @@ export const TOUR = [
   },
   {
     id: 'm_nebenhoden', title: 'Reifung im Nebenhoden', kicker: 'Nebenhoden',
-    text: 'Aus dem Hoden gelangen die Spermien in den Nebenhoden – einen einzigen, etwa 6 m langen, stark gewundenen Gang. Hier werden sie beweglich und reifen weiter. Bis zum Samenerguss werden sie dort gespeichert.',
+    text: 'Aus dem Hoden gelangen die Spermien in den Nebenhoden – einen einzigen, etwa 6 m langen, stark gewundenen Gang. Hier werden sie beweglich und reifen weiter. Bis zum Spermienerguss werden sie dort gespeichert.',
     aufgabe: 'Markiert ist der Nebenhoden. Verfolge die Spermien.',
     aufgabeNotes: [
       ['beobachte', 'Wo liegt der Nebenhoden im Vergleich zum Hoden?'],
       ['frage', 'Welche Aufgaben hat der Nebenhoden? Lies in der Liste nach.'],
     ],
-    view: { az: 120, el: 10, d: 16, t: [-1.75, -14.8, -4.2] }, cut: 'S', umg: false, becken: false, erect: [0, 0],
-    highlight: ['nebenhoden'], sperm: ['nebenhoden', 'samenleiter', 0.04], hide: ['hodensack'],
+    view: { az: -50, el: 10, d: 15, t: [-2.2, -15.0, -3.6] }, cut: 'G', umg: false, becken: false, erect: [0, 0],
+    highlight: ['nebenhoden'], sperm: ['nebenhoden', 'samenleiter', 0.04], hide: ['hodensack'], xray: true,
   },
   {
-    id: 'm_samenleiter', title: 'Der lange Weg durch den Samenleiter', kicker: 'Samenleiter · Leistenkanal',
-    text: 'Vom Nebenhoden führt der Samenleiter nach oben, durch den Leistenkanal in den Bauchraum, seitlich an der Harnblase vorbei nach hinten bis zur Prostata – insgesamt 30–45 cm. Beim Samenerguss schieben Muskelwellen die Spermien hindurch.',
-    aufgabe: 'Verfolge den markierten Samenleiter vom Hoden bis zur Prostata.',
+    id: 'm_samenleiter', title: 'Der lange Weg durch den Spermienleiter', kicker: 'Spermienleiter · Leistenkanal',
+    text: 'Vom Nebenhoden führt der Spermienleiter nach oben, durch den Leistenkanal in den Bauchraum, seitlich an der Harnblase vorbei nach hinten bis zur Prostata – insgesamt 30–45 cm. Beim Spermienerguss schieben Muskelwellen die Spermien hindurch.',
+    aufgabe: 'Verfolge den markierten Spermienleiter vom Hoden bis zur Prostata.',
     aufgabeNotes: [
-      ['beobachte', 'Beschreibe den Weg des Samenleiters. An welchen Organen läuft er vorbei?'],
+      ['beobachte', 'Beschreibe den Weg des Spermienleiters. An welchen Organen läuft er vorbei?'],
       ['frage', 'Warum ist der Weg der Spermien so lang? (Tipp: Wo entstehen sie, wo verlassen sie den Körper?)'],
     ],
     view: { az: -150, el: 14, d: 40, t: [0, -6.5, -3] }, koerper: true, cut: 'G', umg: true, becken: true, erect: [0, 0],
@@ -200,22 +200,22 @@ export const TOUR = [
   {
     id: 'm_druesen', title: 'Aus Spermien wird Sperma', kicker: 'Bläschendrüsen · Prostata · Cowper-Drüsen',
     text: 'Kurz vor der Prostata kommen Flüssigkeiten dazu: Die Bläschendrüsen liefern den größten Teil, mit Fruchtzucker als Energie. Die Prostata macht die Spermien beweglicher. Spermien sind nur ein winziger Teil des Spermas. Die Cowper-Drüsen geben schon vorher einen klaren Tropfen ab – auch er kann Spermien enthalten.',
-    notes: [['info', 'Bei einem Samenerguss werden etwa 2–6 ml Sperma ausgestoßen, darin meist 40 bis über 200 Millionen Spermien.']],
+    notes: [['info', 'Bei einem Spermienerguss werden etwa 2–6 ml Sperma ausgestoßen, darin meist 40 bis über 200 Millionen Spermien.']],
     aufgabe: 'Markiert sind drei Drüsen. Sie geben Flüssigkeit zu den Spermien.',
     aufgabeNotes: [
-      ['beobachte', 'Wo liegen die markierten Drüsen? Wo münden die Samenleiter?'],
+      ['beobachte', 'Wo liegen die markierten Drüsen? Wo münden die Spermienleiter?'],
       ['frage', 'Woraus besteht Sperma? Lies bei den Drüsen nach.'],
     ],
     view: { az: -160, el: 6, d: 22, t: [0, -6.6, -1.8] }, cut: 'G', umg: true, becken: false, erect: [0, 0],
     highlight: ['blaeschendruese', 'prostata', 'cowper'], sperm: ['ampulle', 'harnroehre', 0.05], xray: true,
   },
   {
-    id: 'm_harnroehre', title: 'Ein Weg für Urin und Sperma', kicker: 'Harn-Samen-Röhre',
-    text: 'Die etwa 20 cm lange Harn-Samen-Röhre führt durch Prostata und Penis bis zur Eichel. Urin und Sperma nutzen denselben Weg, aber nie gleichzeitig: Bei einer Erektion verschließt ein Muskel am Blasenausgang die Blase.',
+    id: 'm_harnroehre', title: 'Ein Weg für Urin und Sperma', kicker: 'Harn-Spermien-Röhre',
+    text: 'Die etwa 20 cm lange Harn-Spermien-Röhre führt durch Prostata und Penis bis zur Eichel. Urin und Sperma nutzen denselben Weg, aber nie gleichzeitig: Bei einer Erektion verschließt ein Muskel am Blasenausgang die Blase.',
     aufgabe: 'Das Modell ist in der Mitte durchgeschnitten. Markiert ist eine lange Röhre.',
     aufgabeNotes: [
       ['beobachte', 'Durch welche Organe führt die markierte Röhre?'],
-      ['frage', 'Warum kann beim Samenerguss kein Urin austreten?'],
+      ['frage', 'Warum kann beim Spermienerguss kein Urin austreten?'],
     ],
     view: { az: 96, el: 6, d: 30, t: [0, -10, -4.6] }, koerper: true, cut: 'S', umg: true, becken: false, erect: [0, 0],
     highlight: ['harnsamenroehre', 'harnroehrenschwellkoerper'],
@@ -233,10 +233,10 @@ export const TOUR = [
     highlight: ['schwellkoerper', 'harnroehrenschwellkoerper'],
   },
   {
-    id: 'm_erguss', title: 'Der Samenerguss', kicker: 'Ejakulation',
-    text: 'Auf dem Höhepunkt der Erregung ziehen sich die Muskeln von Samenleitern, Bläschendrüsen, Prostata und Beckenboden rhythmisch zusammen. Das Sperma wird in Schüben durch die Harn-Samen-Röhre nach außen gepresst. Den ersten Samenerguss erleben viele Jungen in der Pubertät nachts im Schlaf (feuchter Traum).',
+    id: 'm_erguss', title: 'Der Spermienerguss', kicker: 'Ejakulation',
+    text: 'Auf dem Höhepunkt der Erregung ziehen sich die Muskeln von Spermienleitern, Bläschendrüsen, Prostata und Beckenboden rhythmisch zusammen. Das Sperma wird in Schüben durch die Harn-Spermien-Röhre nach außen gepresst. Den ersten Spermienerguss erleben viele Jungen in der Pubertät nachts im Schlaf (feuchter Traum).',
     notes: [['modell', 'Die Spermien sind stark vergrößert und viel weniger als in Wirklichkeit.']],
-    aufgabe: 'Beobachte den Weg der Spermien beim Samenerguss.',
+    aufgabe: 'Beobachte den Weg der Spermien beim Spermienerguss.',
     aufgabeNotes: [
       ['beobachte', 'Wo starten die Spermien, wo verlassen sie den Körper?'],
       ['frage', 'Nenne die Stationen, die die Spermien vom Hoden bis nach außen durchlaufen.'],
@@ -281,12 +281,12 @@ export const TOUR = [
     text: 'Über Penis und Spermien kursieren viele falsche Vorstellungen. Zwei davon:',
     notes: [
       ['mythos', '„Ein großer Penis zeigt Männlichkeit und Fruchtbarkeit.“ – Falsch. Größe und Form sind sehr verschieden und sagen nichts über Männlichkeit oder Fruchtbarkeit aus. Entspannt sehr unterschiedlich große Penisse sind versteift oft ähnlich groß (im Durchschnitt ≈ 13 cm).'],
-      ['mythos', '„Samenstau macht krank.“ – Falsch. Spermien, die nicht ausgestoßen werden, baut der Körper ab, oder sie gehen bei einem nächtlichen Samenerguss ab. Es entsteht kein Schaden – und es ist nie ein Grund, jemanden zu Sex zu drängen.'],
+      ['mythos', '„Spermienstau macht krank.“ – Falsch. Spermien, die nicht ausgestoßen werden, baut der Körper ab, oder sie gehen bei einem nächtlichen Spermienerguss ab. Es entsteht kein Schaden – und es ist nie ein Grund, jemanden zu Sex zu drängen.'],
     ],
     aufgabe: 'Lies die beiden Aussagen. Stimmen sie?',
     aufgabeNotes: [
       ['frage', '„Ein großer Penis zeigt Männlichkeit und Fruchtbarkeit.“ – Stimmt das? Begründe mit dem Modell (Wo entstehen Spermien?).'],
-      ['frage', '„Samenstau macht krank.“ – Was passiert mit Spermien, die nicht ausgestoßen werden? Recherchiere.'],
+      ['frage', '„Spermienstau macht krank.“ – Was passiert mit Spermien, die nicht ausgestoßen werden? Recherchiere.'],
     ],
     view: { az: -150, el: 10, d: 40, t: [0, -10, -4] }, cut: 'G', umg: false, becken: false, erect: [0, 0], highlight: [], hideHotspots: true,
   },
@@ -296,7 +296,7 @@ export const TOUR = [
     notes: [
       ['modell', 'Größen und Lage sind angenähert. Jeder Körper ist anders – Penis und Hoden unterscheiden sich stark in Größe und Form.'],
       ['modell', 'Die Spermien sind stark vergrößert und viel zu wenige. Die Hodenkanälchen sind nur angedeutet.'],
-      ['modell', 'Es fehlen Haut, Blutgefäße, Nerven, Muskeln des Beckenbodens und der Samenstrang (Gefäße zum Hoden).'],
+      ['modell', 'Es fehlen Haut, Blutgefäße, Nerven, Muskeln des Beckenbodens und der Spermienstrang (Gefäße zum Hoden).'],
       ['modell', 'Die Erektion ist als Überblendung zwischen drei Stellungen gezeigt.'],
     ],
     aufgabe: 'Prüfe das Modell kritisch: Was zeigt es richtig – und was ist vereinfacht?',
