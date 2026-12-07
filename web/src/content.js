@@ -98,7 +98,7 @@ export const ANNOTATIONS = [
     id: 'vorhof', title: 'Scheidenvorhof', kicker: 'zwei getrennte Öffnungen', color: '#f7c9d3',
     meshes: ['W_Vorhof'], anchor: 'W_Vorhof',
     text:
-      'Der Bereich zwischen den kleinen Schamlippen. Hier münden vorn die Harnröhre und dahinter die Scheide – zwei getrennte Öffnungen. Drüsen am Rand halten den Bereich feucht.',
+      'Der Bereich zwischen den inneren Vulvalippen. Hier münden vorn die Harnröhre und dahinter die Scheide – zwei getrennte Öffnungen. Drüsen am Rand halten den Bereich feucht.',
     facts: [['vorn', 'Harnröhrenöffnung'], ['dahinter', 'Scheidenöffnung'], ['weiter hinten, getrennt', 'After']],
   },
   {
@@ -110,15 +110,15 @@ export const ANNOTATIONS = [
     facts: [['Form', 'kranz-, halbmond- oder fransenförmig'], ['Gewebe', 'dehnbare Schleimhaut'], ['Hinweis auf Sex?', 'nein, keine Aussage möglich'], ['sehr selten', 'ganz verschlossen → ärztliche Behandlung']],
   },
   {
-    id: 'kleine', title: 'Kleine Schamlippen', kicker: 'auch: innere Vulvalippen', color: '#e889ad',
+    id: 'kleine', title: 'Innere Vulvalippen', kicker: 'alt: kleine Schamlippen', color: '#e889ad',
     meshes: ['W_KleineLippe_'], anchor: 'W_KleineLippe_L',
     text:
       'Zwei dünne, unbehaarte Hautfalten umschließen den Scheidenvorhof. Vorn gehen sie in die Vorhaut des Kitzlers über. Sie sind gut durchblutet und berührungsempfindlich. ' +
-      'Größe, Form und Farbe sind bei jedem Menschen anders: Oft sind sie unterschiedlich groß oder ragen über die großen Schamlippen hinaus. Das ist normal.',
+      'Größe, Form und Farbe sind bei jedem Menschen anders: Oft sind sie unterschiedlich groß oder ragen über die äußeren Vulvalippen hinaus. Das ist normal.',
     facts: [['Haut', 'unbehaart, empfindlich'], ['Form', 'sehr verschieden']],
   },
   {
-    id: 'grosse', title: 'Große Schamlippen', kicker: 'auch: äußere Vulvalippen', color: '#d6a58e',
+    id: 'grosse', title: 'Äußere Vulvalippen', kicker: 'alt: große Schamlippen', color: '#d6a58e',
     meshes: ['W_GrosseLippe_'], anchor: 'W_GrosseLippe_L',
     text:
       'Zwei Hautwülste mit Fettgewebe umschließen die Vulva von außen und schützen die empfindlicheren inneren Teile. Ab der Pubertät wachsen auf ihrer Außenseite Schamhaare.',
@@ -135,13 +135,13 @@ export const ANNOTATIONS = [
   {
     id: 'eichel', title: 'Kitzlereichel', kicker: 'sichtbarer Teil', color: '#d46ad8', parent: 'kitzler',
     meshes: ['W_Kitzlereichel'], anchor: 'W_Kitzlereichel',
-    text: 'Der sichtbare Teil vorn, wo die kleinen Schamlippen zusammenlaufen. Sie ist besonders dicht mit Nervenenden besetzt und daher sehr berührungsempfindlich.',
+    text: 'Der sichtbare Teil vorn, wo die inneren Vulvalippen zusammenlaufen. Sie ist besonders dicht mit Nervenenden besetzt und daher sehr berührungsempfindlich.',
     facts: [['Größe', '≈ 0,5–1 cm']],
   },
   {
     id: 'vorhaut', title: 'Kitzlervorhaut', kicker: 'schützende Hautfalte', color: '#eaa6cf', parent: 'kitzler',
     meshes: ['W_Kitzlervorhaut'], anchor: 'W_Kitzlervorhaut',
-    text: 'Eine Hautfalte, die die Kitzlereichel ganz oder teilweise bedeckt und schützt. Nach hinten geht sie in die kleinen Schamlippen über.',
+    text: 'Eine Hautfalte, die die Kitzlereichel ganz oder teilweise bedeckt und schützt. Nach hinten geht sie in die inneren Vulvalippen über.',
     facts: [],
   },
   {
@@ -159,7 +159,7 @@ export const ANNOTATIONS = [
   {
     id: 'schwellkoerper', title: 'Vorhofschwellkörper', kicker: 'paarig · unter der Haut', color: '#7273e0', parent: 'kitzler',
     meshes: ['W_Schwellkoerper_'], anchor: 'W_Schwellkoerper_L',
-    text: 'Zwei längliche Schwellkörper liegen beiderseits von Harnröhren- und Scheidenöffnung unter den kleinen Schamlippen. Bei Erregung füllen sie sich mit Blut und schwellen an.',
+    text: 'Zwei längliche Schwellkörper liegen beiderseits von Harnröhren- und Scheidenöffnung unter den inneren Vulvalippen. Bei Erregung füllen sie sich mit Blut und schwellen an.',
     facts: [['Länge', '≈ 3–7 cm']],
   },
   // ------------------------------------------------------------- Nachbarorgane
@@ -208,7 +208,7 @@ export const TAGS = {
 
 // ------------------------------------------------------------------ Rundgang
 // view: az (0 = von hinten, 180 = von vorn, -90 = von links), el, d (Abstand cm), t (Zielpunkt)
-// cut: 'G' ganz · 'F' Frontalschnitt · 'S' Seitenschnitt;  umg: Blase/Harnröhre/Darm;  becken
+// koerper: Körperumriss;  cut: 'G' ganz · 'F' Frontalschnitt · 'S' Seitenschnitt;  umg: Blase/Harnröhre/Darm;  becken
 // cycle: [Tag von, Tag bis] wird während der Station abgespielt;  scene: 'zyklus' | 'befruchtung' | 'einnistung'
 // hide: Strukturen ausblenden;  dur: Dauer in s
 export const TOUR = [
@@ -220,7 +220,7 @@ export const TOUR = [
       ['beobachte', 'Wo liegt die Gebärmutter im Vergleich zur Harnblase und zum Enddarm?'],
       ['frage', 'Welche der farbigen Organe gehören nicht zu den Geschlechtsorganen? Nutze die Liste „Strukturen“.'],
     ],
-    view: { az: -140, el: 14, d: 54, t: [0, -3.2, -1] }, cut: 'G', umg: true, becken: true, cycle: [10, 10], highlight: [],
+    view: { az: -140, el: 14, d: 54, t: [0, -3.2, -1] }, koerper: true, cut: 'G', umg: true, becken: true, cycle: [10, 10], highlight: [],
     show: ['eierstock', 'eileiter', 'gebaermutter', 'scheide', 'blase', 'enddarm', 'grosse', 'becken'],
   },
   {
@@ -231,7 +231,7 @@ export const TOUR = [
       ['beobachte', 'Verfolge jede markierte Röhre von innen nach außen.'],
       ['frage', 'Benenne die drei Öffnungen von vorn nach hinten. Woher kommt jeweils, was dort austritt?'],
     ],
-    view: { az: 90, el: 4, d: 40, t: [0, -5, -0.6] }, cut: 'S', umg: true, becken: true, cycle: [10, 10],
+    view: { az: 90, el: 4, d: 40, t: [0, -5, -0.6] }, koerper: true, cut: 'S', umg: true, becken: true, cycle: [10, 10],
     highlight: ['harnroehre', 'scheide', 'enddarm'],
   },
   {
@@ -312,7 +312,7 @@ export const TOUR = [
       ['beobachte', 'Wie liegt der Gebärmutterhals zur Scheide? Wie weit ist sein Kanal?'],
       ['frage', 'Welche Aufgaben hat der Gebärmutterhals? Lies in der Liste nach.'],
     ],
-    view: { az: 98, el: 8, d: 20, t: [0, -3.0, 0.8] }, cut: 'S', umg: true, becken: false, cycle: [12, 12],
+    view: { az: 98, el: 8, d: 20, t: [0, -3.0, 0.8] }, koerper: true, cut: 'S', umg: true, becken: false, cycle: [12, 12],
     highlight: ['hals'],
   },
   {
@@ -323,26 +323,26 @@ export const TOUR = [
       ['beobachte', 'In welche Richtung verläuft die Scheide? Wie liegen Vorder- und Hinterwand zueinander?'],
       ['frage', 'Nenne drei Aufgaben der Scheide.'],
     ],
-    view: { az: 96, el: 6, d: 26, t: [0, -5.6, -0.6] }, cut: 'S', umg: true, becken: false, cycle: [12, 12],
+    view: { az: 96, el: 6, d: 26, t: [0, -5.6, -0.6] }, koerper: true, cut: 'S', umg: true, becken: false, cycle: [12, 12],
     highlight: ['scheide', 'scheidenkranz'],
   },
   {
     id: 'vulva', title: 'Die Vulva', kicker: 'Äußere Geschlechtsorgane',
-    text: 'Alles, was man außen sieht, heißt Vulva: große und kleine Schamlippen, die Kitzlereichel mit ihrer Vorhaut und der Scheidenvorhof mit Harnröhren- und Scheidenöffnung. Jede Vulva sieht anders aus – Form, Größe und Farbe der Schamlippen sind sehr verschieden.',
+    text: 'Alles, was man außen sieht, heißt Vulva: äußere und innere Vulvalippen, die Kitzlereichel mit ihrer Vorhaut und der Scheidenvorhof mit Harnröhren- und Scheidenöffnung. Jede Vulva sieht anders aus – Form, Größe und Farbe der Vulvalippen sind sehr verschieden.',
     notes: [['modell', 'Die Ansicht ist von unten. Haut und Schamhaare sind weggelassen, die Formen sind vereinfacht.']],
     aufgabe: 'Du blickst von unten auf die äußeren Geschlechtsorgane. Markiert sind vier Strukturen.',
     aufgabeNotes: [
       ['beobachte', 'Wie viele Öffnungen erkennst du? Welche gehören zu den Geschlechtsorganen?'],
       ['frage', 'Benenne die markierten Strukturen mithilfe der Liste.'],
     ],
-    view: { az: 180, el: -64, d: 22, t: [0, -10.2, -2.4] }, cut: 'G', umg: true, becken: false, cycle: [12, 12],
+    view: { az: 180, el: -64, d: 22, t: [0, -10.2, -2.4] }, koerper: true, cut: 'G', umg: true, becken: false, cycle: [12, 12],
     highlight: ['grosse', 'kleine', 'eichel', 'vorhof'],
   },
   {
     id: 'kitzler', title: 'Der Kitzler – größer als gedacht', kicker: 'Äußere Geschlechtsorgane',
     text: 'Sichtbar ist nur die Kitzlereichel. Der größte Teil des Kitzlers liegt unter der Haut: ein Schaft, zwei lange Schenkel entlang der Schambeinäste und zwei Schwellkörper neben Scheide und Harnröhre. Seine vollständige Form wurde erst 1998 genau beschrieben – viele ältere Abbildungen zeigen nur die Eichel.',
-    notes: [['modell', 'Die Schamlippen sind hier ausgeblendet, damit man die verborgenen Teile sieht.']],
-    aufgabe: 'Die Schamlippen sind ausgeblendet. Markiert sind alle Teile des Kitzlers.',
+    notes: [['modell', 'Die Vulvalippen sind hier ausgeblendet, damit man die verborgenen Teile sieht.']],
+    aufgabe: 'Die Vulvalippen sind ausgeblendet. Markiert sind alle Teile des Kitzlers.',
     aufgabeNotes: [
       ['beobachte', 'Welcher Teil ist von außen sichtbar? Welche Teile liegen verborgen?'],
       ['frage', 'Vergleiche die sichtbare Größe mit der Gesamtgröße.'],
@@ -391,7 +391,7 @@ export const TOUR = [
       ['frage', 'Sehen die Geschlechtsorgane bei allen Menschen genau so aus?'],
       ['frage', 'Was kann ein 3D-Modell besser zeigen als ein Bild im Buch – und was nicht?'],
     ],
-    view: { az: -140, el: 14, d: 54, t: [0, -3.2, -1] }, cut: 'G', umg: true, becken: true, cycle: [10, 10],
+    view: { az: -140, el: 14, d: 54, t: [0, -3.2, -1] }, koerper: true, cut: 'G', umg: true, becken: true, cycle: [10, 10],
     highlight: [], hideHotspots: true,
   },
 ];

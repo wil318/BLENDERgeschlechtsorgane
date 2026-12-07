@@ -67,7 +67,7 @@ COLORS = {
     "Vorhof": "#f7c9d3", "KleineLippen": "#e889ad", "GrosseLippen": "#d6a58e",
     "Kitzlereichel": "#d46ad8", "Kitzlerschaft": "#b05fd1", "Kitzlervorhaut": "#eaa6cf",
     "Kitzlerschenkel": "#8e63da", "Schwellkoerper": "#7273e0",
-    "Blase": "#f2cf5b", "Harnroehre": "#e5b443", "Enddarm": "#a9744f", "Knochen": "#e8dfc8",
+    "Blase": "#f2cf5b", "Harnroehre": "#e5b443", "Enddarm": "#a9744f", "Knochen": "#e8dfc8", "Koerper": "#f3e2d4",
 }
 ROUGH = {"Schleimhaut": 0.38, "Scheidenkranz": 0.4, "Knochen": 0.7}
 
@@ -310,8 +310,8 @@ def cut_side(P):
 
 
 def bounds(*tubes, pad=0.3):
-    lo = np.min([t.lo for t in tubes], axis=0) + 0.5 - pad
-    hi = np.max([t.hi for t in tubes], axis=0) - 0.5 + pad
+    lo = np.min([t.lo + t.margin for t in tubes], axis=0) - pad
+    hi = np.max([t.hi - t.margin for t in tubes], axis=0) + pad
     return lo, hi
 
 
@@ -927,6 +927,58 @@ log("Becken …")
 lo, hi = bounds(*[t for v in PELV.values() for t in v])
 emit_field("Becken", pelvis, pelvis_labels, lo, hi, 0.09, {"G": None, "S": cut_side}, target=30000)
 
+# ======================================================================================
+# Körperumriss (nur Unterleib, Bauchnabel bis Mitte Oberschenkel) – sehr leicht, zur Orientierung
+# ======================================================================================
+Z_TOP, Z_BOT = 11.0, -30.0                        # oben/unten offen (Viewer blendet die Ränder aus)
+THIGHS = [Tube([(s * 8.0, -1.0, -2.0), (s * 9.0, -0.2, -16.0), (s * 9.6, 0.8, -36.0)],
+               lambda t: 8.4 - 2.4 * t, lambda t: 8.0 - 1.9 * t, ref=(1, 0, 0), ends=("round", "flat"), step=0.1, margin=6.0)
+          for s in (-1, 1)]
+# Rumpf als Stapel flacher, sich überlappender Ellipsoide; Breite, Tiefe und Lage folgen einem glatten Profil
+# (Taille → breiteste Stelle in Höhe der Hüftgelenke → Schritt). Weich verschmolzen ergibt das eine glatte Form.
+def _S(a, b, z):
+    return H.smooth01((z - a) / (b - a))
+
+
+_w = lambda z: 13.3 + 3.0 * _S(8.0, -3.5, z) - 4.6 * _S(-4.5, -9.5, z)     # halbe Breite
+_d = lambda z: 9.7 + 1.1 * _S(8.0, -3.5, z) - 2.6 * _S(-4.5, -9.5, z)      # halbe Tiefe
+_c = lambda z: 0.4 - 1.9 * _S(10.0, -5.0, z)                                # Mitte (vorn/hinten)
+TRUNK_SLICES = [((0.0, _c(z), z), (_w(z), _d(z), 2.6)) for z in np.linspace(15.0, -8.8, 34)]
+BODY_ELL = [((-6.2, -6.4, -6.6), (7.6, 6.4, 7.2)),      # Gesäß links
+            ((6.2, -6.4, -6.6), (7.6, 6.4, 7.2)),       # Gesäß rechts
+            ((0, 4.6, -5.6), (8.5, 4.6, 4.6))]          # Unterbauch / Venushügel
+
+
+def body(P):
+    d = sminn([sd_ellipsoid(P, c, r) for c, r in TRUNK_SLICES], 2.5)
+    d = sminn([d] + [sd_ellipsoid(P, c, r) for c, r in BODY_ELL], 4.0)
+    d = smin(d, smin(THIGHS[0].d(P), THIGHS[1].d(P), 0.6), 4.0)
+    return d + noise(P, 0.06, 0.15, 0.0, 1.0, seed=23)
+
+
+if not NUR_PRUEFEN:
+    log("Körperumriss …")
+    t0 = time.time()
+    Vb, Fb = sdf.mesh_field(body, (-19, -15, -31.5), (19, 13, 12.5), 0.2, smooth=6)
+    Vb, Fb = decimate(Vb, Fb, 60000, planes=[((0, 0, 0), (1, 0, 0)), ((0, 0, Z_TOP), (0, 0, 1)), ((0, 0, Z_BOT), (0, 0, 1))])
+    cen = Vb[Fb].mean(axis=1)
+    keep_z = (cen[:, 2] < Z_TOP) & (cen[:, 2] > Z_BOT)
+    fn_ = np.cross(Vb[Fb[:, 1]] - Vb[Fb[:, 0]], Vb[Fb[:, 2]] - Vb[Fb[:, 0]])
+    flip = np.einsum("ij,ij->i", fn_, grad_normals(body, cen)) < 0
+    Fb[flip] = Fb[flip][:, [0, 2, 1]]
+    Nb = grad_normals(body, Vb)
+    for tag, sel in (("G", keep_z), ("S", keep_z & (cen[:, 0] < 0))):
+        Fs = Fb[sel]
+        used = np.unique(Fs)
+        remap = np.full(len(Vb), -1, np.int64)
+        remap[used] = np.arange(len(used))
+        mesh_object(f"U_Koerper__{tag}", Vb[used], remap[Fs], "Koerper", "Koerper", normals=Nb[used])
+    log(f"  Körper: {len(Fb)} Dreiecke, {time.time() - t0:.1f}s")
+    # Abstand Körperhülle ↔ Organe (Hülle muss außen liegen)
+    for name, f in (("Becken", pelvis), ("Vulva", vulva), ("Blase", bladder)):
+        g = f(Vb[(Vb[:, 2] < Z_TOP) & (Vb[:, 2] > -13)])
+        log(f"  Körperhülle ↔ {name}: min {g.min():.2f} cm")
+
 
 # ======================================================================================
 # Wege für den Viewer: Eizelle, Spermien, Menstruationsblut
@@ -1065,6 +1117,8 @@ def show_mode(mode, umgebung=True, becken=True, extra_hide=()):
         tags = o.name.split("__")[-1]
         vis = mode in tags
         if o.name.startswith("U_") and not umgebung:
+            vis = False
+        if o.users_collection[0].name == "Koerper":      # Umriss ist nur im Viewer (durchscheinend) sinnvoll
             vis = False
         if o.users_collection[0].name == "Becken" and not becken:
             vis = False

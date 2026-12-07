@@ -123,7 +123,7 @@ composer.addPass(new OutputPass());
 // ------------------------------------------------------------------ state
 const state = {
   playing: false, tourIdx: 0, tourT: 0, labels: true,
-  cut: 'G', umg: true, becken: false, xray: false, xrayAmt: 0, natural: false, hidden: new Set(),
+  cut: 'G', umg: true, becken: false, koerper: false, bodyAmt: 0, xray: false, xrayAmt: 0, natural: false, hidden: new Set(),
   selected: null, flight: null, zoomGoal: null, highlight: [],
   day: 10, cyclePlaying: false, cycleManual: false, scene: 'zyklus', stationT: 0,
 };
@@ -206,6 +206,13 @@ function setup(roots) {
   for (const root of roots) root.traverse((o) => {
     if (!o.isMesh) return;
     const src = o.material;
+    if (src.name === 'Koerper') {         // Körperumriss: eigener, sehr leichter Glas-Shader, nicht anklickbar
+      o.material = bodyMaterial(src.color);
+      o.renderOrder = 50;
+      o.userData = { tags: parseName(o.name).tags };
+      bodyNodes.push(o);
+      return;
+    }
     const isCap = /_Schnitt$/.test(src.name);
     const matBase = src.name.replace(/_Schnitt$/, '');
     const { base, tags } = parseName(o.name);
@@ -248,7 +255,32 @@ function setup(roots) {
   camera.position.copy(state.flight.toPos).sub(state.flight.toTarget).multiplyScalar(2.0).add(state.flight.toTarget);
   state.flight.fromPos.copy(camera.position);
 }
-const folNodes = [], clNodes = [], endoNodes = [];
+const folNodes = [], clNodes = [], endoNodes = [], bodyNodes = [];
+
+// Körperumriss: in der Mitte fast unsichtbar, zu den Rändern hin hell (Glas-Silhouette); oben und unten ausgeblendet
+function bodyMaterial(color) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.15) }, uOpacity: { value: 0 } },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV; varying vec3 vW;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalMatrix * normal; vV = -mv.xyz; vW = (modelMatrix * vec4(position, 1.0)).xyz;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uOpacity;
+      varying vec3 vN; varying vec3 vV; varying vec3 vW;
+      void main() {
+        vec3 n = normalize(vN);
+        float f = 1.0 - abs(dot(n, normalize(vV)));
+        float a = 0.02 + 0.34 * pow(f, 3.0);
+        a *= smoothstep(11.0, 7.0, vW.y) * smoothstep(-30.0, -23.0, vW.y);
+        gl_FragColor = vec4(uColor * (0.8 + 0.3 * f), a * uOpacity);
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+}
 
 // Präfixe werden mit dem vollen Objektnamen verglichen (z. B. 'W_Gebaermutter_' passt auf W_Gebaermutter__G,
 // aber nicht auf W_Gebaermutterhals__G)
@@ -265,6 +297,7 @@ const annById = (id) => ANNOTATIONS.find((a) => a.id === id);
 
 // Sichtbarkeit je Schnitt-Modus und Schalter
 function applyVisibility() {
+  for (const o of bodyNodes) o.visible = o.userData.tags.includes(state.cut) && (state.koerper || state.bodyAmt > 0.01);
   for (const o of meshes) {
     const u = o.userData;
     let v = u.tags.includes(state.cut);
@@ -371,6 +404,7 @@ function buildUI() {
   document.querySelectorAll('#cutSeg button').forEach((b) => b.addEventListener('click', () => setCut(b.dataset.cut)));
   chip('umg', () => setUmg(!state.umg));
   chip('becken', () => setBecken(!state.becken));
+  chip('koerper', () => setKoerper(!state.koerper));
   chip('xray', () => setXray(!state.xray));
   chip('natural', () => setNatural(!state.natural));
   chip('labels', () => {
@@ -468,6 +502,7 @@ function setCut(c) {
 }
 function setUmg(on) { state.umg = on; setChip('umg', on); applyVisibility(); }
 function setBecken(on) { state.becken = on; setChip('becken', on); applyVisibility(); }
+function setKoerper(on) { state.koerper = on; setChip('koerper', on); applyVisibility(); }
 function setXray(on) { state.xray = on; setChip('xray', on); }
 function setNatural(on) {
   state.natural = on;
@@ -543,6 +578,7 @@ function goToStep(i, { instant = false, keepT = false } = {}) {
   state.hidden = new Set(s.hide || []);
   state.umg = !!s.umg; setChip('umg', state.umg);
   state.becken = !!s.becken; setChip('becken', state.becken);
+  state.koerper = !!s.koerper; setChip('koerper', state.koerper);
   setXray(!!s.xray);
   setCut(s.cut || 'G');
   state.scene = s.scene || 'zyklus';
@@ -849,6 +885,64 @@ function updateFx(dt, time, cs) {
   }
 }
 
+// ------------------------------------------------------------------ Figur-Symbol (zeigt, aus welcher Richtung man schaut)
+const fig = (() => {
+  const cv = $('figure');
+  const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+  r.setPixelRatio(Math.min(devicePixelRatio, 2));
+  r.setSize(cv.clientWidth || 84, cv.clientHeight || 112, false);
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x3a4660, 2.2));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.4);
+  dl.position.set(-2, 3, -3);
+  sc.add(dl);
+  const mat = new THREE.MeshStandardMaterial({ color: '#efe3d6', roughness: 0.75 });
+  const add = (geo, x, y, z, rz = 0, sx = 1) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.z = rz;
+    m.scale.x = sx;
+    sc.add(m);
+    return m;
+  };
+  add(new THREE.SphereGeometry(0.11, 24, 16), 0, 1.6, 0);                         // Kopf
+  add(new THREE.SphereGeometry(0.03, 12, 8), 0, 1.6, -0.11);                      // Nase = vorn
+  add(new THREE.CapsuleGeometry(0.045, 0.06, 4, 12), 0, 1.45, 0);                 // Hals
+  add(new THREE.CapsuleGeometry(0.15, 0.36, 8, 20), 0, 1.2, 0, 0, 1.05);          // Rumpf
+  add(new THREE.CapsuleGeometry(0.16, 0.06, 8, 20), 0, 0.92, 0, 0, 1.15);         // Becken
+  for (const s of [-1, 1]) {
+    add(new THREE.CapsuleGeometry(0.065, 0.66, 6, 14), s * 0.1, 0.46, 0, s * 0.03);   // Beine
+    add(new THREE.CapsuleGeometry(0.045, 0.5, 6, 12), s * 0.235, 1.15, 0, s * 0.12);  // Arme
+    const f = add(new THREE.BoxGeometry(0.08, 0.05, 0.2), s * 0.11, 0.03, -0.05);    // Füße zeigen nach vorn
+    f.geometry.translate(0, 0, 0);
+  }
+  // gezeigter Ausschnitt (Bauchnabel bis Mitte Oberschenkel)
+  const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.5, 0.44, 0.36)),
+    new THREE.LineBasicMaterial({ color: '#f39a2e' }));
+  box.position.set(0, 0.86, 0);
+  sc.add(box);
+  const cam = new THREE.PerspectiveCamera(28, (cv.clientWidth || 84) / (cv.clientHeight || 112), 0.1, 20);
+  return { r, sc, cam, cv };
+})();
+const _fd = new THREE.Vector3();
+let figText = '';
+function updateFigure() {
+  _fd.copy(camera.position).sub(controls.target).normalize();
+  fig.cam.up.copy(camera.up);
+  fig.cam.position.set(0, 0.9, 0).addScaledVector(_fd, 4.4);
+  fig.cam.lookAt(0, 0.9, 0);
+  fig.r.render(fig.sc, fig.cam);
+  const parts = [];
+  if (_fd.y > 0.55) parts.push('oben');
+  else if (_fd.y < -0.55) parts.push('unten');
+  if (_fd.z < -0.38) parts.push('vorn');
+  else if (_fd.z > 0.38) parts.push('hinten');
+  if (_fd.x < -0.38) parts.push('links');
+  else if (_fd.x > 0.38) parts.push('rechts');
+  const t = 'Blick von ' + (parts.join('-') || 'vorn');
+  if (t !== figText) { figText = t; $('figLabel').textContent = t; }
+}
+
 // ------------------------------------------------------------------ Zoom
 const currentDist = () => camera.position.distanceTo(controls.target);
 const sliderToDist = (v) => controls.minDistance * Math.pow(controls.maxDistance / controls.minDistance, 1 - v / 1000);
@@ -941,6 +1035,9 @@ function tick() {
 
   if (meshes.length) {
     updateHotspots();
+    state.bodyAmt = damp(state.bodyAmt, state.koerper ? 1 : 0, 5, dt);
+    for (const o of bodyNodes) o.material.uniforms.uOpacity.value = state.bodyAmt;
+    if (frame % 2 === 0) updateFigure();
     const dist = currentDist();
     if (!state.sliderActive) $('zoomSlider').value = String(Math.round(distToSlider(dist)));
     const worldPerPx = (2 * dist * Math.tan((camera.fov * DEG) / 2)) / innerHeight;

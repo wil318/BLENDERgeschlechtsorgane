@@ -137,7 +137,7 @@ class Tube:
     (für Hohlräume, die nach außen offen sind).
     shape(l, p, t) optional: verformt die lokalen Koordinaten vor der Ellipsen-Distanz."""
 
-    def __init__(self, curve, rl, rp=None, ref=(1, 0, 0), ends=("round", "round"), step=0.02, shape=None):
+    def __init__(self, curve, rl, rp=None, ref=(1, 0, 0), ends=("round", "round"), step=0.02, shape=None, margin=1.0):
         self.cv = curve if hasattr(curve, 'at') else Curve(curve)
         n = max(40, int(self.cv.length / step))
         self.t = np.linspace(0, 1, n)
@@ -156,8 +156,11 @@ class Tube:
         self.shape = shape
         self.tree = cKDTree(self.C)
         rmax = max(self.rl.max(), self.rp.max())
-        self.lo = self.C.min(0) - rmax - 0.5
-        self.hi = self.C.max(0) + rmax + 0.5
+        # Begrenzungsbox mit Sicherheitsrand: außerhalb liefert das Feld nur „Abstand zur Box + Rand“.
+        # Der Rand muss größer sein als der Verschmelzungsradius (smin-k), sonst bildet sich die Box ab.
+        self.margin = margin
+        self.lo = self.C.min(0) - rmax - margin
+        self.hi = self.C.max(0) + rmax + margin
 
     def local(self, P):
         """Lokale Koordinaten bezüglich der Kurve – auf das nächste Segment projiziert und interpoliert,
@@ -227,7 +230,7 @@ class Tube:
                 e[sel] = np.where(ax > 0, np.sqrt(es ** 2 + ax ** 2), e[sel])
         res = out.copy()
         res[inb] = e
-        res[~inb] = self._box(P[~inb]) + 0.5
+        res[~inb] = self._box(P[~inb]) + self.margin
         return res
 
     def _box(self, P):

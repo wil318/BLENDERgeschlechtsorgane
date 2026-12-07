@@ -63,3 +63,19 @@ Laufendes Arbeitsprotokoll (neueste Einträge unten).
 - Korrektur: Trichter liegt jetzt über dem Eierstock statt seitlich davon, Eileiterbogen weiter innen; Becken etwas breiter (Innenweite vorher ≈ 11,5 cm, real ≈ 13 cm) und Darmbeinschaufel flacher gewölbt.
 - Der Build prüft jetzt automatisch den Abstand zwischen Eileiter/Trichter/Fransen und Becken (Punkte auf den Oberflächen) und schreibt ihn ins Log: derzeit mindestens 4,6 mm.
 - Schnelltest ohne Vernetzen: `NUR_PRUEFEN=1 ./build.sh --no-render`.
+
+## 07.12.2026
+
+### Veröffentlicht
+- Öffentliches Repo github.com/wil318/BLENDERgeschlechtsorgane, GitHub Pages (erster Deploy schlug fehl, Neustart des Laufs half).
+
+### Orientierung: Körperumriss und Figur-Symbol
+- Rückmeldung: Ohne Körperumriss finden sich Schülerinnen und Schüler schwer zurecht.
+- Körperumriss als Distanzfeld (Rumpf, Gesäß, Oberschenkelansätze, weich verschmolzen), Bauchnabel bis Oberschenkelmitte, oben/unten offen und im Viewer ausgeblendet. Heller Hautton, Glas-Shader (Mitte fast unsichtbar, Ränder hell), nicht anklickbar. Im Seitenschnitt halbiert, im Frontalschnitt aus. Schalter „Körper“; an in den Stationen Lage, drei Öffnungen, Gebärmutterhals, Scheide, Vulva, Modellkritik.
+- Build prüft den Abstand Körperhülle ↔ Organe (Becken ≥ 4 mm, Blase/Darm ≥ 3 mm; die Vulva liegt an der Oberfläche, die Hülle schneidet sie bewusst leicht).
+- Fehler unterwegs: Gerade Kanten im Umriss kamen von den Begrenzungsboxen der Röhrenfelder (außerhalb nur Ersatzwert). Der Sicherheitsrand der Boxen ist jetzt einstellbar und muss größer sein als der Verschmelzungsradius.
+- Figur-Symbol (eigener kleiner Renderer): Figur mit Nase und Füßen nach vorn, orange Box = gezeigter Ausschnitt; dreht sich mit der Kamera, darunter „Blick von …“.
+- Begriffe: „Kleine/Große Schamlippen“ → „Innere/Äußere Vulvalippen“ (Untertitel „alt: kleine/große Schamlippen“), auch in allen Texten.
+- Größe: GLB ≈ 9 MB.
+- Rückmeldung: Umriss kantig (v. a. seitlich) und mit einer Rille rundherum. Ursachen: Rumpf war eine fast gerade Röhre, die unten abrupt schmaler wurde (Stufe/Rille am Übergang zu den Oberschenkeln); bei so großen, stark gerundeten Röhren ist die Abstandsnäherung ungenau. Eine Hüft-Ellipse, die breiter als die Taille ist, erzeugt einen Wulst, weil weiches Verschmelzen nur Mulden füllt.
+- Jetzt: Rumpf als Stapel von 34 flachen, überlappenden Ellipsoiden; Breite, Tiefe und Lage folgen glatten S-Kurven (Taille → breiteste Stelle in Hüftgelenkhöhe → Schritt). Dazu Gesäß, Unterbauch und Oberschenkel weich verschmolzen. Offene Ränder sauber an Ebenen geschnitten.

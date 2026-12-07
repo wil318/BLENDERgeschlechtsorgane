@@ -2,7 +2,7 @@
 
 Interaktives 3D-Lehrmodell der **weiblichen Geschlechtsorgane** für die Sexualerziehung (Blender → Three.js), im Stil des Gehirnmodells. Später wird es um die männlichen Geschlechtsorgane erweitert.
 
-Gezeigt werden: Eierstöcke mit Follikeln und Gelbkörper, Eileiter mit Trichter und Fransen, Gebärmutter mit Schleimhaut, Gebärmutterhals, Scheide, Scheidenkranz, Scheidenvorhof, kleine und große Schamlippen und der **vollständige Kitzler** (Eichel, Vorhaut, Schaft, Schenkel, Vorhofschwellkörper). Zur Orientierung kommen Harnblase, Harnröhre, Enddarm und ein schematisches Becken dazu.
+Gezeigt werden: Eierstöcke mit Follikeln und Gelbkörper, Eileiter mit Trichter und Fransen, Gebärmutter mit Schleimhaut, Gebärmutterhals, Scheide, Scheidenkranz, Scheidenvorhof, innere und äußere Vulvalippen (kleine und große Schamlippen) und der **vollständige Kitzler** (Eichel, Vorhaut, Schaft, Schenkel, Vorhofschwellkörper). Zur Orientierung kommen Harnblase, Harnröhre, Enddarm und ein schematisches Becken dazu.
 
 **Online:** https://wil318.github.io/BLENDERgeschlechtsorgane/ · Aufgabenfassung: https://wil318.github.io/BLENDERgeschlechtsorgane/?aufgabe
 
@@ -14,7 +14,9 @@ Gezeigt werden: Eierstöcke mit Follikeln und Gelbkörper, Eileiter mit Trichter
 - **‹ ›** bzw. Pfeiltasten springen zwischen den Stationen, Leertaste = Pause.
 - **Schnitt**: *Ganz* · *Frontal* (vordere Hälfte entfernt, wie die Schulbuch-Zeichnung von vorn) · *Seite* (Längsschnitt durch die Körpermitte). Taste S wechselt.
 - **Zyklus** (rechts unten): Regler Tag 1–28 oder ▶. Follikel wächst, Eisprung, Gelbkörper, Schleimhaut baut sich auf und wird abgestoßen, Menstruationsblut. Die fruchtbaren Tage sind schraffiert.
-- **Nachbarn** (Blase, Harnröhre, Darm), **Becken**, **Röntgen** (Organwände durchsichtig, X), **Natur** (Gewebefarben statt Lehrfarben), **Labels**, **Ansicht**.
+- **Nachbarn** (Blase, Harnröhre, Darm), **Becken**, **Körper** (sehr leichter Körperumriss vom Bauchnabel bis zur Oberschenkelmitte, in den Übersichts-Stationen automatisch an), **Röntgen** (Organwände durchsichtig, X), **Natur** (Gewebefarben statt Lehrfarben), **Labels**, **Ansicht**.
+
+- **Figur** (rechts unten): kleine Figur mit markiertem Ausschnitt, dreht sich mit und zeigt die Blickrichtung an („Blick von vorn-links“; links/rechts = Körperseite). Auf schmalen Handys ausgeblendet.
 
 ## Zwei Fassungen
 
@@ -59,4 +61,4 @@ Läuft mit dem Blender aus Ubuntu (4.0). Diese Version hat weder Draco noch eine
 
 ## Erweiterung um das männliche Modell (geplant)
 
-Gleicher Maßstab, gleiches Becken, `build_maennlich.py` mit Präfix `M_` und denselben Feld-Bausteinen aus `sdf.py`. Im Viewer kommt ein Umschalter Weiblich / Männlich / Vergleich dazu; der Weg der Spermien schließt an die Station „Befruchtung“ an. Entsprechungen: Eierstock ↔ Hoden, Kitzler ↔ Schwellkörper des Penis, große Schamlippen ↔ Hodensack.
+Gleicher Maßstab, gleiches Becken, `build_maennlich.py` mit Präfix `M_` und denselben Feld-Bausteinen aus `sdf.py`. Im Viewer kommt ein Umschalter Weiblich / Männlich / Vergleich dazu; der Weg der Spermien schließt an die Station „Befruchtung“ an. Entsprechungen: Eierstock ↔ Hoden, Kitzler ↔ Schwellkörper des Penis, äußere Vulvalippen ↔ Hodensack.

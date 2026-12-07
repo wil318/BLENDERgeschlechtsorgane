@@ -95,6 +95,11 @@
       <button id="zoomOut" aria-label="Herauszoomen">−</button>
     </div>
 
+    <div class="figure" aria-label="Blickrichtung" title="Aus dieser Richtung schaust du auf das Modell (links/rechts = Körperseite)">
+      <canvas id="figure"></canvas>
+      <span id="figLabel">Blick von vorn</span>
+    </div>
+
     <div class="scalebar" aria-label="Maßstab"><div class="bar" id="scaleBar"></div><span id="scaleLabel">1 cm</span></div>
 
     <section class="phase notes" id="phase" aria-live="polite">
@@ -125,6 +130,7 @@
         </div>
         <button class="chip" id="umg" aria-pressed="false" title="Harnblase, Harnröhre und Enddarm">Nachbarn</button>
         <button class="chip" id="becken" aria-pressed="false" title="Knöchernes Becken">Becken</button>
+        <button class="chip" id="koerper" aria-pressed="false" title="Körperumriss zur Orientierung">Körper</button>
         <button class="chip" id="xray" aria-pressed="false" title="Organwände durchsichtig (X)">Röntgen</button>
         <button class="chip" id="natural" aria-pressed="false" title="Natürliche Gewebefarben">Natur</button>
         <button class="chip on" id="labels" aria-pressed="true" title="Beschriftungen ein/aus">Labels</button>
