@@ -1,0 +1,1006 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+import { ANNOTATIONS, GROUPS, TOUR, PHASES, FERTILE, TAGS } from './content.js';
+
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+const DEG = Math.PI / 180;
+const STEP_SECONDS = 14;
+
+// Fassung: index.html = Lösung (mit Erklärungen), index.html?aufgabe = Aufgabenfassung (Beobachtungsaufträge)
+const AUFGABE = new URLSearchParams(location.search).has('aufgabe');
+document.body.classList.toggle('aufgabe', AUFGABE);
+
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const LOW = TOUCH || (navigator.hardwareConcurrency || 8) <= 4;
+
+// ------------------------------------------------------------------ renderer / scene
+const canvas = $('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const pixelRatio = Math.min(window.devicePixelRatio, LOW ? 1.5 : 2);
+renderer.setPixelRatio(pixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 0.98;
+
+const BG = new THREE.Color('#060c18');
+const scene = new THREE.Scene();
+scene.background = BG;
+scene.fog = new THREE.FogExp2(BG, 0.005);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.36;
+
+const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.2, 800);
+camera.position.set(-40, 10, -40);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.zoomToCursor = true;
+controls.minDistance = 5;
+controls.maxDistance = 140;
+controls.screenSpacePanning = true;
+
+scene.add(new THREE.HemisphereLight(0x9fc4ff, 0x120d10, 0.55));
+const key = new THREE.DirectionalLight(0xfff0da, 2.2);
+key.position.set(-30, 40, -30);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x6fb6ff, 1.4);
+rim.position.set(30, 18, 40);
+scene.add(rim);
+const under = new THREE.DirectionalLight(0xffd0b0, 0.7);
+under.position.set(0, -40, -20);
+scene.add(under);
+
+// Schwebende Partikel für Tiefe
+(() => {
+  const n = 1200, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = THREE.MathUtils.randFloat(26, 110), th = Math.random() * Math.PI * 2, ph = Math.acos(THREE.MathUtils.randFloatSpread(2));
+    pos.set([r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.7, r * Math.sin(ph) * Math.sin(th)], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.PointsMaterial({ size: 0.45, map: dotTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)'), color: 0x86b6e8, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending });
+  scene.add(new THREE.Points(g, m));
+})();
+
+function dotTexture(inner, outer, size = 64) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d');
+  const gr = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gr.addColorStop(0, inner);
+  gr.addColorStop(0.35, inner.replace(/[\d.]+\)$/, '.45)'));
+  gr.addColorStop(1, outer);
+  x.fillStyle = gr;
+  x.fillRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// ------------------------------------------------------------------ post-processing
+const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: LOW ? 2 : 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(pixelRatio);
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+let gtao = null;
+if (!LOW) {
+  gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+  gtao.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1.4, thickness: 0.5, scale: 1.0, samples: 12 });
+  gtao.blendIntensity = 0.7;
+  composer.addPass(gtao);
+}
+const outline = new OutlinePass(new THREE.Vector2(innerWidth, innerHeight), scene, camera);
+Object.assign(outline, { edgeStrength: 4, edgeGlow: 0.6, edgeThickness: 1.3, pulsePeriod: 0 });
+outline.visibleEdgeColor.set('#ffb35c');
+outline.hiddenEdgeColor.set('#5a2e08');
+composer.addPass(outline);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.45, 0.985);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// ------------------------------------------------------------------ state
+const state = {
+  playing: false, tourIdx: 0, tourT: 0, labels: true,
+  cut: 'G', umg: true, becken: false, xray: false, xrayAmt: 0, natural: false, hidden: new Set(),
+  selected: null, flight: null, zoomGoal: null, highlight: [],
+  day: 10, cyclePlaying: false, cycleManual: false, scene: 'zyklus', stationT: 0,
+};
+const nodes = {};
+const meshes = [];
+let meta = null;
+
+// ------------------------------------------------------------------ load
+const loader = new GLTFLoader();
+const loadGLB = (url, onProgress) => new Promise((res, rej) => loader.load(url, res, onProgress, rej));
+const prog = { a: 0, b: 0 };
+const showProg = () => {
+  const p = Math.min(99, Math.round(Math.min(1, prog.a) * 85 + Math.min(1, prog.b) * 15));
+  $('loadBar').style.width = p + '%';
+  $('loadPct').textContent = p + ' %';
+};
+Promise.all([
+  fetch('models/meta.json').then((r) => r.json()),
+  loadGLB('models/weiblich.glb', (e) => { if (e.total) { prog.a = e.loaded / e.total; showProg(); } }),
+  loadGLB('models/weiblich_morph.glb', (e) => { if (e.total) { prog.b = e.loaded / e.total; showProg(); } }),
+]).then(([m, a, b]) => {
+  meta = m;
+  const t0 = performance.now();
+  setup([a.scene, b.scene]);
+  console.info(`Modell geladen nach ${Math.round(t0)} ms, Aufbau ${Math.round(performance.now() - t0)} ms`);
+  $('loadBar').style.width = '100%';
+  $('loader').classList.add('done');
+}).catch((err) => { $('loadPct').textContent = 'Fehler beim Laden: ' + err.message; });
+
+// ------------------------------------------------------------------ Materialien
+// Hüllen werden im Röntgenmodus durchsichtig (Blick auf Eizelle, Follikel, Schleimhaut)
+const SHELL = new Set(['Gebaermutter', 'Gebaermutterhals', 'Scheide', 'Eierstock', 'Eileiter', 'Blase', 'Harnroehre', 'Enddarm',
+  'GrosseLippen', 'KleineLippen', 'Vorhof', 'Kitzlervorhaut']);
+// Schnittflächen dieser Organe treten hinter eingeschlossene Strukturen zurück (Follikel im Eierstock usw.)
+const CONTAINER = new Set(['Eierstock', 'Gebaermutter', 'Gebaermutterhals', 'Scheide']);
+const NATURAL = {
+  Eierstock: '#ead8c4', Follikel: '#f6efd8', Leitfollikel: '#f4ead0', Gelbkoerper: '#e6bf4a', Eileiter: '#e3a99a', Band: '#e2cfbf',
+  Gebaermutter: '#d9898f', Schleimhaut: '#a8384a', Gebaermutterhals: '#dfa3a6', Scheide: '#e5aab0', Scheidenkranz: '#efc2c6',
+  Vorhof: '#e8aeb4', KleineLippen: '#c9858e', GrosseLippen: '#c9977f', Kitzlereichel: '#cf8590', Kitzlerschaft: '#b8727f',
+  Kitzlervorhaut: '#cf9298', Kitzlerschenkel: '#a8656f', Schwellkoerper: '#9e5f6c', Blase: '#e6c9b6', Harnroehre: '#e0b7a5',
+  Enddarm: '#c48a72', Knochen: '#ece3cf',
+};
+const CL_FADE = new THREE.Color('#efe6cf');
+
+// Gewebe-Anmutung: leichte Farbmaserung (3D-Rauschen in Weltkoordinaten) und weicher Randschimmer,
+// der wie durchscheinendes Gewebe wirkt (ersetzt echte Subsurface-Streuung).
+const GLSL_NOISE = `
+  varying vec3 vWPos;
+  float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float vnoise(vec3 x) {
+    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+  }`;
+function tissue(m, { rim = 0.2, mottle = 0.08 } = {}) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = GLSL_NOISE + '\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb *= 1.0 + ${mottle.toFixed(3)} * (vnoise(vWPos * 1.6) - 0.5) * 2.0 + ${(mottle * 0.5).toFixed(3)} * (vnoise(vWPos * 6.5) - 0.5) * 2.0;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.2);
+        totalEmissiveRadiance += diffuseColor.rgb * rimF * ${rim.toFixed(3)};`);
+  };
+  m.customProgramCacheKey = () => `tissue-${rim}-${mottle}`;
+}
+
+function parseName(name) {
+  const i = name.lastIndexOf('__');
+  return i < 0 ? { base: name, tags: 'GFS' } : { base: name.slice(0, i), tags: name.slice(i + 2) };
+}
+
+function setup(roots) {
+  for (const root of roots) {
+    scene.add(root);
+    root.traverse((o) => { if (o.name) nodes[o.name] = o; });
+    root.updateMatrixWorld(true);
+  }
+  for (const root of roots) root.traverse((o) => {
+    if (!o.isMesh) return;
+    const src = o.material;
+    const isCap = /_Schnitt$/.test(src.name);
+    const matBase = src.name.replace(/_Schnitt$/, '');
+    const { base, tags } = parseName(o.name);
+    const bone = matBase === 'Knochen';
+    const wet = !bone && !isCap && matBase !== 'GrosseLippen';
+    const m = new THREE.MeshPhysicalMaterial({
+      name: src.name, color: src.color.clone(), roughness: bone ? 0.75 : isCap ? 0.62 : 0.5, metalness: 0,
+      sheen: bone ? 0 : 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffe2e6'),
+      clearcoat: wet ? (matBase === 'Schleimhaut' || matBase.includes('ollikel') ? 0.6 : 0.3) : 0, clearcoatRoughness: 0.42,
+      side: THREE.FrontSide,   // alle Flächen zeigen nach außen (aus dem Distanzfeld ausgerichtet)
+    });
+    tissue(m, { rim: bone ? 0.05 : isCap ? 0.04 : 0.2, mottle: bone ? 0.05 : isCap ? 0.05 : 0.09 });
+    if (bone) Object.assign(m, { transparent: true, opacity: 0.3, depthWrite: false });
+    if (isCap && CONTAINER.has(matBase)) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+    o.material = m;
+    if (bone) o.renderOrder = 4;
+    if (o.morphTargetInfluences) m.flatShading = false;
+    o.geometry.computeBoundingBox();
+    o.geometry.computeBoundsTree();
+    const nat = new THREE.Color(NATURAL[matBase] || '#' + m.color.getHexString());
+    if (isCap) nat.lerp(new THREE.Color('#ffffff'), 0.22);
+    o.userData = {
+      base, tags, matBase, cap: isCap, bone, shell: SHELL.has(matBase), umg: base.startsWith('U_') && !bone,
+      baseColor: m.color.clone(), natural: nat, ann: null, scaleNode: base === 'W_Leitfollikel' || base === 'W_Gelbkoerper',
+    };
+    meshes.push(o);
+  });
+
+  for (const a of ANNOTATIONS) a.list = meshesFor(a);
+  for (const o of meshes) o.userData.ann = annotationForName(o.name);
+  meshes.filter((o) => o.userData.base.startsWith('W_Leitfollikel')).forEach((o) => (folNodes.push(o)));
+  meshes.filter((o) => o.userData.base.startsWith('W_Gelbkoerper')).forEach((o) => (clNodes.push(o)));
+  meshes.filter((o) => o.morphTargetInfluences).forEach((o) => endoNodes.push(o));
+
+  buildUI();
+  buildCycleUI();
+  buildFx();
+  computeHome();
+  goToStep(0, { instant: true });
+  camera.position.copy(state.flight.toPos).sub(state.flight.toTarget).multiplyScalar(2.0).add(state.flight.toTarget);
+  state.flight.fromPos.copy(camera.position);
+}
+const folNodes = [], clNodes = [], endoNodes = [];
+
+// Präfixe werden mit dem vollen Objektnamen verglichen (z. B. 'W_Gebaermutter_' passt auf W_Gebaermutter__G,
+// aber nicht auf W_Gebaermutterhals__G)
+function annotationForName(name) {
+  // spezifische Teile (mit parent) vor den Ganzen prüfen
+  const order = [...ANNOTATIONS].sort((a, b) => (b.parent ? 1 : 0) - (a.parent ? 1 : 0));
+  for (const a of order) if (a.meshes.some((p) => name.startsWith(p))) return a;
+  return null;
+}
+function meshesFor(a) {
+  return meshes.filter((o) => a.meshes.some((p) => o.name.startsWith(p)));
+}
+const annById = (id) => ANNOTATIONS.find((a) => a.id === id);
+
+// Sichtbarkeit je Schnitt-Modus und Schalter
+function applyVisibility() {
+  for (const o of meshes) {
+    const u = o.userData;
+    let v = u.tags.includes(state.cut);
+    if (u.bone && !state.becken) v = false;
+    if (u.umg && !state.umg) v = false;
+    if (u.ann && state.hidden.has(u.ann.id)) v = false;
+    if (u.ann?.parent && state.hidden.has(u.ann.parent)) v = false;
+    if (u.scaleNode && o.scale.x < 0.02) v = false;
+    o.visible = v;
+  }
+}
+
+// ------------------------------------------------------------------ Kamera
+let home = { az: -140, el: 14, d: 54, t: [0, -3.2, -1] };
+function computeHome() {
+  const aspect = innerWidth / innerHeight;
+  state.distScale = aspect >= 1.2 ? 1 : aspect >= 0.8 ? 1.25 : 1.7;
+}
+function viewToPose(v) {
+  const t = new THREE.Vector3().fromArray(v.t || [0, 0, 0]);
+  const d = v.d * state.distScale;
+  const az = v.az * DEG, el = v.el * DEG;
+  const p = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).multiplyScalar(d).add(t);
+  return { pos: p, target: t };
+}
+function flyTo(pos, target, dur = 1.6) {
+  state.flight = { fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: pos.clone(), toTarget: target.clone(), t: 0, dur };
+}
+function resetView() {
+  const p = viewToPose(TOUR[state.tourIdx]?.view || home);
+  flyTo(p.pos, p.target);
+}
+function focusOn(a) {
+  const box = new THREE.Box3();
+  for (const o of a.list) if (o.visible) box.expandByObject(o);
+  if (box.isEmpty()) return;
+  const c = box.getCenter(new THREE.Vector3());
+  const r = box.getSize(new THREE.Vector3()).length() * 0.5;
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  const dist = clamp(r / Math.sin((camera.fov * DEG) / 2) * 1.2, 8, 60);
+  flyTo(c.clone().addScaledVector(dir, dist), c, 1.2);
+}
+canvas.addEventListener('pointerdown', () => { state.flight = null; state.zoomGoal = null; });
+canvas.addEventListener('wheel', () => { state.flight = null; state.zoomGoal = null; }, { passive: true });
+
+// ------------------------------------------------------------------ UI
+const hotspots = [];
+function buildUI() {
+  const list = $('partList');
+  let n = 0;
+  GROUPS.forEach(([label, ids]) => {
+    list.insertAdjacentHTML('beforeend', `<li class="grp">${label}</li>`);
+    for (const id of ids) {
+      const a = annById(id);
+      a.no = ++n;
+      const li = document.createElement('li');
+      if (a.parent) li.className = 'sub';
+      li.innerHTML = `<button data-id="${a.id}"><span class="n">${String(a.no).padStart(2, '0')}</span><span class="dot" style="background:${a.color}"></span><span>${a.title}</span></button>`;
+      li.firstChild.addEventListener('click', () => select(a.id, true));
+      list.appendChild(li);
+    }
+  });
+  $('partCount').textContent = `· ${n}`;
+  $('indexToggle').addEventListener('click', () => {
+    const c = $('index').classList.toggle('collapsed');
+    $('indexToggle').setAttribute('aria-expanded', String(!c));
+  });
+  if (innerWidth < 1100 || innerHeight < 760) $('index').classList.add('collapsed');
+
+  const host = $('hotspots');
+  for (const a of ANNOTATIONS) {
+    const anchor = meta.anchors[a.anchor];
+    if (!anchor) continue;
+    const el = document.createElement('button');
+    el.className = 'hs';
+    el.style.setProperty('--c', a.color);
+    el.setAttribute('aria-label', a.title);
+    el.innerHTML = `<span class="ring">${a.no}</span><span class="lbl">${a.title}</span>`;
+    el.addEventListener('click', (ev) => { ev.stopPropagation(); select(a.id); });
+    host.appendChild(el);
+    // Anker auf einem wachsenden/schrumpfenden Objekt (Leitfollikel, Gelbkörper): Marke nur, solange es sichtbar groß ist
+    const scaled = meshes.find((o) => o.userData.base === a.anchor && o.userData.scaleNode);
+    hotspots.push({ a, el, pos: new THREE.Vector3().fromArray(anchor), occluded: false, scaled });
+  }
+
+  const ticks = $('ticks');
+  TOUR.forEach((s, i) => {
+    const x = (i / TOUR.length) * 100;
+    ticks.insertAdjacentHTML('beforeend', `<i style="left:${x}%"></i><span style="left:${x + 50 / TOUR.length}%">${i + 1}</span>`);
+  });
+  $('phaseTrack').innerHTML = TOUR.map(() => '<i style="--w:1"><b></b></i>').join('');
+  $('scrub').max = String(TOUR.length * 1000 - 1);
+
+  $('play').addEventListener('click', togglePlay);
+  $('scrub').addEventListener('input', () => {
+    const v = +$('scrub').value / 1000;
+    const i = Math.floor(v);
+    state.tourT = (v - i) * stepDur(TOUR[i]);
+    if (i !== state.tourIdx) goToStep(i, { keepT: true });
+  });
+  $('phasePrev').addEventListener('click', () => step(-1));
+  $('phaseNext').addEventListener('click', () => step(1));
+
+  document.querySelectorAll('#cutSeg button').forEach((b) => b.addEventListener('click', () => setCut(b.dataset.cut)));
+  chip('umg', () => setUmg(!state.umg));
+  chip('becken', () => setBecken(!state.becken));
+  chip('xray', () => setXray(!state.xray));
+  chip('natural', () => setNatural(!state.natural));
+  chip('labels', () => {
+    state.labels = !state.labels;
+    setChip('labels', state.labels);
+    $('hotspots').classList.toggle('hide-labels', !state.labels);
+  });
+  $('reset').addEventListener('click', resetView);
+  $('infoClose').addEventListener('click', () => select(null));
+  $('infoFocus').addEventListener('click', () => state.selected && focusOn(state.selected));
+  const order = [...ANNOTATIONS].sort((x, y) => x.no - y.no);
+  const cycle = (d) => {
+    const i = state.selected ? order.indexOf(state.selected) : -1;
+    select(order[(i + d + order.length) % order.length].id, true);
+  };
+  $('infoPrev').addEventListener('click', () => cycle(-1));
+  $('infoNext').addEventListener('click', () => cycle(1));
+
+  const slider = $('zoomSlider');
+  slider.addEventListener('input', () => { state.zoomGoal = sliderToDist(+slider.value); state.sliderActive = true; state.flight = null; });
+  slider.addEventListener('change', () => { state.sliderActive = false; });
+  $('zoomIn').addEventListener('click', () => { state.flight = null; state.zoomGoal = clamp(currentDist() / 1.5, controls.minDistance, controls.maxDistance); });
+  $('zoomOut').addEventListener('click', () => { state.flight = null; state.zoomGoal = clamp(currentDist() * 1.5, controls.minDistance, controls.maxDistance); });
+
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+    if (e.key === 'Escape') select(null);
+    if (e.key === 'ArrowRight') step(1);
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'x' || e.key === 'X') setXray(!state.xray);
+    if (e.key === 's' || e.key === 'S') setCut({ G: 'F', F: 'S', S: 'G' }[state.cut]);
+    if (e.key === '+' || e.key === '=') $('zoomIn').click();
+    if (e.key === '-') $('zoomOut').click();
+  });
+
+  // Picking: Klick/Tap ohne Ziehen wählt Struktur
+  let down = null;
+  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
+    const hit = pick(e.clientX, e.clientY);
+    select(hit ? hit.id : null);
+  });
+  if (!TOUCH) {
+    let raf = 0;
+    canvas.addEventListener('pointermove', (e) => {
+      if (raf || e.buttons) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const a = pick(e.clientX, e.clientY);
+        const tip = $('hoverTip');
+        tip.classList.toggle('on', !!a);
+        canvas.style.cursor = a ? 'pointer' : '';
+        if (a) {
+          tip.textContent = a.title;
+          tip.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 12}px)`;
+        }
+      });
+    });
+  }
+  if (AUFGABE) $('eyebrow').textContent = 'Biologie · Sexualerziehung · Aufgabenfassung';
+}
+
+function renderNotes(s) {
+  const host = $('phaseNotes');
+  host.replaceChildren();
+  const notes = AUFGABE ? s.aufgabeNotes : s.notes;
+  for (const [tag, text] of notes || []) {
+    const d = document.createElement('div');
+    d.className = 'note ' + tag;
+    const b = document.createElement('b');
+    b.textContent = TAGS[tag] || tag;
+    const t = document.createElement('span');
+    t.textContent = text;
+    d.append(b, t);
+    host.appendChild(d);
+  }
+  host.scrollTop = 0;
+}
+
+function chip(id, fn) { $(id).addEventListener('click', fn); }
+function setChip(id, on) {
+  $(id).classList.toggle('on', on);
+  $(id).setAttribute('aria-pressed', String(on));
+}
+function setCut(c) {
+  state.cut = c;
+  document.querySelectorAll('#cutSeg button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.cut === c);
+    b.setAttribute('aria-pressed', String(b.dataset.cut === c));
+  });
+  applyVisibility();
+  refreshOutline();
+}
+function setUmg(on) { state.umg = on; setChip('umg', on); applyVisibility(); }
+function setBecken(on) { state.becken = on; setChip('becken', on); applyVisibility(); }
+function setXray(on) { state.xray = on; setChip('xray', on); }
+function setNatural(on) {
+  state.natural = on;
+  setChip('natural', on);
+  for (const o of meshes) o.material.color.copy(on ? o.userData.natural : o.userData.baseColor);
+}
+function refreshOutline() {
+  const a = state.selected;
+  outline.selectedObjects = a ? a.list.filter((o) => o.visible)
+    : state.highlight.length < 4 ? state.highlight.flatMap((h) => h.list).filter((o) => o.visible) : [];
+}
+
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function pickables(withBone = false) {
+  return meshes.filter((o) => o.visible && o.userData.ann && (withBone || !o.userData.bone) && !(o.userData.shell && state.xrayAmt > 0.5));
+}
+function pick(x, y) {
+  ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  ray.firstHitOnly = true;
+  let hits = ray.intersectObjects(pickables(), false);
+  if (!hits.length) hits = ray.intersectObjects(meshes.filter((o) => o.visible && o.userData.bone), false);
+  return hits.length ? hits[0].object.userData.ann : null;
+}
+
+function select(id, fly = false) {
+  const a = id ? annById(id) : null;
+  state.selected = a;
+  document.querySelectorAll('#partList button').forEach((b) => b.classList.toggle('active', b.dataset.id === id));
+  hotspots.forEach((h) => h.el.classList.toggle('active', h.a === a));
+  const info = $('info');
+  if (!a) {
+    refreshOutline();
+    info.classList.remove('open');
+    info.setAttribute('aria-hidden', 'true');
+    return;
+  }
+  // Struktur sichtbar machen (Schalter, Zyklustag, Schnitt)
+  if (a.meshes.some((p) => p.startsWith('U_Kreuz') || p.startsWith('U_Darm'))) setBecken(true);
+  if (a.list.some((o) => o.userData.umg) && !state.umg) setUmg(true);
+  if (state.hidden.has(a.id) || (a.parent && state.hidden.has(a.parent))) { state.hidden.clear(); applyVisibility(); }
+  if (a.day && !state.cyclePlaying) { state.cycleManual = true; state.scene = 'zyklus'; setDay(a.day); }
+  if (a.layer === 'inner' && state.cut === 'G') setCut('F');
+  if (!a.list.some((o) => o.userData.tags.includes(state.cut))) setCut('G');
+  outline.visibleEdgeColor.set(a.color);
+  refreshOutline();
+  info.style.setProperty('--c', a.color);
+  $('infoKicker').textContent = a.kicker;
+  $('infoTitle').textContent = a.title;
+  $('infoText').textContent = a.text;
+  $('infoFacts').innerHTML = (a.facts || []).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  info.classList.add('open');
+  info.setAttribute('aria-hidden', 'false');
+  if (fly) focusOn(a);
+}
+
+// ------------------------------------------------------------------ Rundgang
+const stepDur = (s) => s?.dur || STEP_SECONDS;
+function goToStep(i, { instant = false, keepT = false } = {}) {
+  state.tourIdx = ((i % TOUR.length) + TOUR.length) % TOUR.length;
+  if (!keepT) state.tourT = 0;
+  const s = TOUR[state.tourIdx];
+  $('phaseNo').textContent = String(state.tourIdx + 1).padStart(2, '0');
+  $('phaseStep').textContent = s.kicker;
+  const h3 = $('phaseTitle');
+  h3.textContent = s.title;
+  h3.classList.remove('swap');
+  void h3.offsetWidth;
+  h3.classList.add('swap');
+  $('phaseText').textContent = AUFGABE ? s.aufgabe : s.text;
+  renderNotes(s);
+  state.hidden = new Set(s.hide || []);
+  state.umg = !!s.umg; setChip('umg', state.umg);
+  state.becken = !!s.becken; setChip('becken', state.becken);
+  setXray(!!s.xray);
+  setCut(s.cut || 'G');
+  state.scene = s.scene || 'zyklus';
+  state.cycleManual = false;
+  state.cyclePlaying = false;
+  $('cyPlay').classList.remove('on');
+  fx.reset();
+  setDay(s.cycle ? s.cycle[0] : 10);
+  state.highlight = (s.highlight || []).map(annById);
+  select(null);
+  outline.visibleEdgeColor.set(state.highlight[0]?.color || '#ffb84d');
+  refreshOutline();
+  const p = viewToPose(s.view);
+  if (instant) {
+    state.flight = { fromPos: p.pos.clone(), fromTarget: p.target.clone(), toPos: p.pos, toTarget: p.target, t: 0, dur: 2.4 };
+    controls.target.copy(p.target);
+  } else flyTo(p.pos, p.target, 1.8);
+}
+function step(d) { goToStep(state.tourIdx + d); }
+function togglePlay() {
+  state.playing = !state.playing;
+  $('play').classList.toggle('paused', !state.playing);
+  $('play').setAttribute('aria-label', state.playing ? 'Pause' : 'Rundgang abspielen');
+}
+
+// ------------------------------------------------------------------ Zyklus
+// Tag läuft kontinuierlich (1 … 29); Werte > 29 werden in den nächsten Zyklus umgerechnet
+const wrapDay = (d) => ((((d - 1) % 28) + 28) % 28) + 1;
+function phaseOf(d) { return PHASES.find((p) => d >= p.from && d < p.to) || PHASES[0]; }
+
+function buildCycleUI() {
+  const bar = $('cyBar');
+  const W = 28;
+  for (const p of PHASES) {
+    const seg = document.createElement('i');
+    seg.style.left = ((p.from - 1) / W) * 100 + '%';
+    seg.style.width = ((Math.min(p.to, 29) - p.from) / W) * 100 + '%';
+    seg.style.background = p.color;
+    seg.title = p.name;
+    bar.appendChild(seg);
+  }
+  const fert = document.createElement('b');
+  fert.className = 'fert';
+  fert.style.left = ((FERTILE[0] - 1) / W) * 100 + '%';
+  fert.style.width = ((FERTILE[1] - FERTILE[0]) / W) * 100 + '%';
+  fert.title = 'fruchtbare Tage';
+  bar.appendChild(fert);
+  for (const t of [1, 7, 14, 21, 28]) $('cyTicks').insertAdjacentHTML('beforeend', `<span style="left:${((t - 0.5) / W) * 100}%">${t}</span>`);
+  $('cySlider').addEventListener('input', () => {
+    state.cycleManual = true;
+    state.scene = 'zyklus';
+    setDay(+$('cySlider').value);
+  });
+  $('cyPlay').addEventListener('click', () => {
+    state.cyclePlaying = !state.cyclePlaying;
+    state.cycleManual = true;
+    state.scene = 'zyklus';
+    $('cyPlay').classList.toggle('on', state.cyclePlaying);
+    $('cyPlay').setAttribute('aria-label', state.cyclePlaying ? 'Zyklus anhalten' : 'Zyklus abspielen');
+  });
+}
+function setDay(d) {
+  state.dayRaw = d;
+  state.day = wrapDay(d);
+  const day = state.day;
+  const slider = $('cySlider');
+  if (document.activeElement !== slider) slider.value = String(day);
+  slider.style.setProperty('--p', ((day - 1) / 28) * 100 + '%');
+  $('cyDay').textContent = 'Tag ' + Math.floor(day);
+  const ph = phaseOf(day);
+  $('cyPhase').textContent = ph.name;
+  $('cyPhase').style.color = ph.color;
+  $('cyFert').classList.toggle('on', day >= FERTILE[0] && day < FERTILE[1]);
+}
+
+// Zustände der Organe aus dem Zyklustag (Modellannahmen, siehe docs/PROTOKOLL.md)
+function cycleState(d, sc) {
+  const preg = sc === 'befruchtung' || sc === 'einnistung';
+  const fol = d < 14 ? lerp(0.22, 1, smooth(1, 13.6, d)) : d < 14.35 ? lerp(1, 0, (d - 14) / 0.35) : 0;
+  let cl = d < 14.2 ? 0 : lerp(0, 1, smooth(14.2, 19, d));
+  let clFade = 0;
+  if (!preg && d > 24.5) { cl = lerp(1, 0.42, smooth(24.5, 28.9, d)); clFade = smooth(24.5, 28.9, d); }
+  let endo;
+  if (d < 5) endo = lerp(0.85, 0.04, smooth(1, 5, d));
+  else if (d < 14) endo = lerp(0.04, 0.55, smooth(5, 14, d));
+  else endo = lerp(0.55, 1, smooth(14, 22, d));
+  if (preg) endo = Math.max(endo, lerp(0.55, 1, smooth(14, 20, d)));
+  const bleeding = !preg && d < 5.6 ? 1 - smooth(4.6, 5.6, d) : 0;
+  return { fol, cl, clFade, endo, bleeding };
+}
+
+// ------------------------------------------------------------------ Eizelle, Spermien, Blut (Sprites)
+const fx = {};
+function cellTexture(kind) {
+  const S = 128, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const x = c.getContext('2d');
+  const glow = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  glow.addColorStop(0, 'rgba(255,240,200,.55)');
+  glow.addColorStop(0.55, 'rgba(255,220,150,.18)');
+  glow.addColorStop(1, 'rgba(255,220,150,0)');
+  x.fillStyle = glow;
+  x.fillRect(0, 0, S, S);
+  const circle = (cx, cy, r, fill, stroke, lw = 2) => {
+    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2);
+    if (fill) { x.fillStyle = fill; x.fill(); }
+    if (stroke) { x.lineWidth = lw; x.strokeStyle = stroke; x.stroke(); }
+  };
+  const m = S / 2;
+  if (kind === 'ei' || kind === 'zygote') {
+    circle(m, m, 36, null, 'rgba(90,40,10,.85)', 3);            // Kontur, damit sie sich vom Follikel abhebt
+    circle(m, m, 33, null, 'rgba(255,255,255,.95)', 5);         // Hülle
+    circle(m, m, 28, '#ffc56b');
+    if (kind === 'ei') circle(m, m, 9, '#9b4a12');
+    else { circle(m - 9, m, 8, '#9b4a12'); circle(m + 9, m, 8, '#2f6fb0'); }
+  } else {
+    const n = { z2: 2, z4: 4, z8: 8, morula: 16 }[kind];
+    circle(m, m, 34, null, 'rgba(255,255,255,.8)', 4);
+    if (kind === 'blasto') {
+      circle(m, m, 30, '#ffe9b3');
+      circle(m + 4, m + 2, 21, '#fff8e6');
+      circle(m - 15, m - 6, 10, '#f2c36b');
+    } else {
+      const r = n === 2 ? 14 : n === 4 ? 12 : n === 8 ? 9.5 : 7;
+      const pts = n === 2 ? [[-13, 0], [13, 0]] : n === 4 ? [[-12, -12], [12, -12], [-12, 12], [12, 12]]
+        : Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 + (i % 2) * 0.3; const rr = n === 8 ? 16 : i % 2 ? 20 : 11; return [Math.cos(a) * rr, Math.sin(a) * rr]; });
+      for (const [px, py] of pts) circle(m + px, m + py, r, '#ffe3a1', 'rgba(200,140,60,.7)', 1.5);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function spermTexture() {
+  const S = 96, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(S * 0.72, S / 2, 0, S * 0.72, S / 2, 14);
+  g.addColorStop(0, 'rgba(220,240,255,1)'); g.addColorStop(1, 'rgba(160,210,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  x.fillStyle = '#d8eeff';
+  x.beginPath(); x.ellipse(S * 0.72, S / 2, 8, 5.5, 0, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = 'rgba(200,230,255,.85)'; x.lineWidth = 2.2;
+  x.beginPath(); x.moveTo(S * 0.64, S / 2);
+  for (let i = 0; i <= 20; i++) x.lineTo(S * 0.64 - i * 2.6, S / 2 + Math.sin(i * 0.9) * 3.5 * (i / 20));
+  x.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function pathCurve(name) {
+  const pts = meta.paths[name].map((p) => new THREE.Vector3().fromArray(p));
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  curve.arcLengthDivisions = 600;
+  return curve;
+}
+
+function buildFx() {
+  const group = new THREE.Group();
+  scene.add(group);
+  fx.egg = pathCurve('ei');
+  fx.sperm = pathCurve('spermien');
+  fx.blood = pathCurve('blut');
+  fx.marks = meta.marks.ei;
+  fx.tex = Object.fromEntries(['ei', 'zygote', 'z2', 'z4', 'z8', 'morula', 'blasto'].map((k) => [k, cellTexture(k)]));
+  fx.eggSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: fx.tex.ei, transparent: true, depthWrite: false, depthTest: true }));
+  fx.eggSprite.scale.setScalar(0.62);
+  fx.eggSprite.renderOrder = 30;
+  group.add(fx.eggSprite);
+  // Lichthof, damit die Eizelle auch klein sichtbar ist
+  fx.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTexture('rgba(255,230,160,1)', 'rgba(255,230,160,0)', 128), transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, opacity: 0.6 }));
+  fx.halo.scale.setScalar(1.4);
+  fx.halo.renderOrder = 29;
+  group.add(fx.halo);
+  const sTex = spermTexture();
+  fx.sperms = [];
+  for (let i = 0; i < 46; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sTex, transparent: true, depthWrite: false, depthTest: true, color: 0xcfeaff }));
+    s.scale.setScalar(0.55);
+    s.renderOrder = 31;
+    s.visible = false;
+    group.add(s);
+    const reach = i < 6 ? 1 : 0.15 + Math.random() * 0.75;   // nur wenige kommen bis zum Eileiter
+    fx.sperms.push({ s, delay: Math.random() * 0.35, speed: 0.85 + Math.random() * 0.3, reach, wob: Math.random() * 6.28 });
+  }
+  const bTex = dotTexture('rgba(200,30,50,1)', 'rgba(200,30,50,0)', 64);
+  fx.drops = [];
+  for (let i = 0; i < 22; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: bTex, transparent: true, depthWrite: false, depthTest: true, opacity: 0.9 }));
+    s.scale.setScalar(0.45 + Math.random() * 0.25);
+    s.renderOrder = 28;
+    s.visible = false;
+    group.add(s);
+    fx.drops.push({ s, off: i / 22, jit: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.35) });
+  }
+  // Beschriftung, die der Eizelle folgt
+  fx.tag = document.createElement('div');
+  fx.tag.className = 'eggtag gone';
+  fx.tag.innerHTML = '<span></span>';
+  $('hotspots').appendChild(fx.tag);
+  fx.flash = 0;
+  fx.reset = () => { fx.flash = 0; fx.fertilized = false; };
+  fx.reset();
+}
+
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Vector3();
+const M = () => fx.marks;
+// Position der Eizelle auf dem Weg (0 = Follikel, 1 = Einnistungsort) und Darstellung
+function eggState(d, sc, stationK) {
+  const mk = M();
+  if (sc === 'zyklus') {
+    if (d < 13.6) return { u: 0, vis: d > 6, tex: 'ei', fade: 1, label: 'ei' };
+    if (d < 14.35) return { u: lerp(0, mk.trichter, smooth(13.6, 14.35, d)), vis: true, tex: 'ei', fade: 1, label: 'ei' };
+    if (d < 15) return { u: lerp(mk.trichter, mk.befruchtung, smooth(14.35, 15, d)), vis: true, tex: 'ei', fade: 1, label: 'ei' };
+    if (d < 16.6) return { u: lerp(mk.befruchtung, mk.ampulleEnde, smooth(15, 16.6, d)), vis: true, tex: 'ei', fade: 1 - smooth(15.6, 16.6, d), label: 'ei' };
+    return { vis: false };
+  }
+  if (sc === 'befruchtung') {
+    const done = stationK > 0.72;
+    return { u: mk.befruchtung, vis: true, tex: done ? 'zygote' : 'ei', fade: 1, label: done ? 'zygote' : 'ei' };
+  }
+  // Einnistung: Teilungen auf dem Weg, Ankunft in der Gebärmutter, Einnistung
+  const u = d < 19.2 ? lerp(mk.befruchtung, mk.gebaermutter, smooth(15.2, 19.2, d))
+    : d < 20.2 ? lerp(mk.gebaermutter, mk.hoehle, smooth(19.2, 20.2, d)) : lerp(mk.hoehle, 1, smooth(20.2, 21.2, d));
+  const tex = d < 15.6 ? 'zygote' : d < 16.4 ? 'z2' : d < 17.1 ? 'z4' : d < 17.8 ? 'z8' : d < 19 ? 'morula' : 'blasto';
+  return { u, vis: true, tex, fade: 1, label: d > 20.9 ? 'eingenistet' : 'keim' };
+}
+const EGG_LABEL = AUFGABE
+  ? { ei: 'stark vergrößert', zygote: 'stark vergrößert', keim: 'stark vergrößert', eingenistet: 'stark vergrößert' }
+  : { ei: 'Eizelle (stark vergrößert)', zygote: 'befruchtete Eizelle', keim: 'Keim (stark vergrößert)', eingenistet: 'Keim nistet sich ein' };
+
+function updateFx(dt, time, cs) {
+  if (!fx.egg) return;
+  const d = state.day, sc = state.scene;
+  const s = TOUR[state.tourIdx];
+  const stationK = state.cycleManual ? 1 : clamp(state.tourT / stepDur(s), 0, 1);
+  // Eizelle
+  const es = eggState(d, sc, stationK);
+  const show = es.vis;
+  fx.eggSprite.visible = fx.halo.visible = show;
+  if (show) {
+    fx.egg.getPointAt(clamp(es.u, 0, 1), _v);
+    if (es.u === 0) _v.z -= 0.12;  // im Follikel leicht vor die Schnittfläche
+    fx.eggSprite.position.copy(_v);
+    fx.halo.position.copy(_v);
+    fx.eggSprite.material.map = fx.tex[es.tex];
+    fx.eggSprite.material.opacity = es.fade;
+    fx.halo.material.opacity = 0.5 * es.fade + 0.6 * fx.flash;
+    const zoomK = clamp(currentDist() / 26, 0.55, 1.6);
+    fx.eggSprite.scale.setScalar(0.7 * zoomK);
+    fx.halo.scale.setScalar((1.2 + 1.6 * fx.flash) * zoomK);
+  }
+  // Befruchtung: Spermien schwimmen von der Scheide bis zum Eileiter
+  const swim = sc === 'befruchtung';
+  if (swim && !fx.fertilized && stationK > 0.72) { fx.fertilized = true; fx.flash = 1; }
+  fx.flash = Math.max(0, fx.flash - dt * 0.8);
+  const camRight = _q.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  for (const p of fx.sperms) {
+    if (!swim) { p.s.visible = false; continue; }
+    const k = clamp((stationK - p.delay) / (0.72 - p.delay * 0.6) * p.speed, 0, 1);
+    const u = Math.min(k, p.reach);
+    const alive = k < p.reach + 0.05 && stationK > p.delay && !(fx.fertilized && p.reach >= 1 && p !== fx.sperms[0]);
+    p.s.visible = alive || (p.reach >= 1 && k >= 1 && !fx.fertilized);
+    if (!p.s.visible) continue;
+    fx.sperm.getPointAt(u, _v);
+    fx.sperm.getTangentAt(Math.min(u, 0.999), _w);
+    const wob = Math.sin(time * 9 + p.wob) * 0.09;
+    p.s.position.copy(_v).addScaledVector(camRight, wob);
+    // Kopf zeigt in Schwimmrichtung (Bildschirm-Projektion der Tangente)
+    const a = _v.clone().project(camera), b = _v.clone().add(_w).project(camera);
+    p.s.material.rotation = Math.atan2((b.y - a.y) / camera.aspect, b.x - a.x) * 1;
+    p.s.material.opacity = k > p.reach ? clamp(1 - (k - p.reach) / 0.05, 0, 1) : 1;
+    p.s.scale.setScalar(0.95 * clamp(currentDist() / 26, 0.6, 1.5));
+  }
+  // Menstruationsblut
+  const bl = cs.bleeding;
+  for (const p of fx.drops) {
+    if (bl <= 0.01 || sc !== 'zyklus') { p.s.visible = false; continue; }
+    const u = (time * 0.07 + p.off) % 1;
+    fx.blood.getPointAt(u, _v);
+    p.s.position.copy(_v).add(p.jit);
+    p.s.visible = true;
+    p.s.material.opacity = bl * Math.min(1, u * 10, (1 - u) * 6);
+  }
+  // Beschriftung an der Eizelle
+  // Beschriftung nur, wenn die Eizelle nicht von einem Organ verdeckt ist
+  if (show && frame % 5 === 0) {
+    _w.copy(fx.eggSprite.position).sub(camera.position);
+    const dist = _w.length();
+    ray.set(camera.position, _w.normalize());
+    ray.firstHitOnly = true;
+    ray.far = dist - 0.25;
+    fx.occluded = ray.intersectObjects(meshes.filter((o) => o.visible && !o.userData.bone && !(o.userData.shell && state.xrayAmt > 0.5)), false).length > 0;
+    ray.far = Infinity;
+  }
+  const tagOn = show && es.fade > 0.3 && !fx.occluded;
+  _v.copy(fx.eggSprite.position).project(camera);
+  const gone = !tagOn || _v.z > 1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05;
+  fx.tag.classList.toggle('gone', gone);
+  if (!gone) {
+    fx.tag.firstChild.textContent = EGG_LABEL[es.label];
+    fx.tag.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
+  }
+}
+
+// ------------------------------------------------------------------ Zoom
+const currentDist = () => camera.position.distanceTo(controls.target);
+const sliderToDist = (v) => controls.minDistance * Math.pow(controls.maxDistance / controls.minDistance, 1 - v / 1000);
+const distToSlider = (d) => 1000 * (1 - Math.log(d / controls.minDistance) / Math.log(controls.maxDistance / controls.minDistance));
+
+// ------------------------------------------------------------------ Schleife
+const timer = new THREE.Timer();
+timer.connect?.(document);
+let frame = 0;
+const _hsl = {};
+const SCHLEIM = new THREE.Color('#b3203f'), BLUT = new THREE.Color('#7a0f24');
+
+function tick() {
+  timer.update();
+  const dt = Math.min(timer.getDelta(), 0.05);
+  const time = timer.getElapsed();
+  frame++;
+
+  if (meshes.length) {
+    const s = TOUR[state.tourIdx];
+    const dur = stepDur(s);
+    if (state.playing) {
+      state.tourT += dt;
+      if (state.tourT >= dur) goToStep(state.tourIdx + 1);
+    } else if (!state.cycleManual && state.tourT < dur) state.tourT = Math.min(dur, state.tourT + dt);  // Station läuft auch ohne Rundgang ab
+    // Zyklustag: Station spielt ihren Abschnitt ab, der Regler übernimmt bei Handbedienung
+    if (state.cyclePlaying) setDay(state.day + dt * 1.1 >= 29 ? 1 : state.day + dt * 1.1);
+    else if (!state.cycleManual && s.cycle) {
+      const k = clamp(state.tourT / (dur * 0.85), 0, 1);
+      setDay(lerp(s.cycle[0], s.cycle[1], s.cycle[0] === s.cycle[1] ? 0 : easeInOut(k)));
+    }
+    const prog = (state.tourIdx + Math.min(1, state.tourT / dur)) / TOUR.length;
+    const scrub = $('scrub');
+    if (document.activeElement !== scrub) scrub.value = String(Math.round(prog * TOUR.length * 1000));
+    scrub.style.setProperty('--p', (prog * 100).toFixed(2) + '%');
+    $('phaseTrack').querySelectorAll('b').forEach((b, i) => {
+      const p = i < state.tourIdx ? 100 : i > state.tourIdx ? 0 : (state.tourT / dur) * 100;
+      b.style.width = Math.min(100, p) + '%';
+    });
+
+    // Zyklus → Organe
+    const cs = cycleState(state.day, state.scene);
+    for (const o of folNodes) o.scale.setScalar(Math.max(0.001, cs.fol));
+    for (const o of clNodes) {
+      o.scale.setScalar(Math.max(0.001, cs.cl));
+      if (!state.natural) o.material.color.copy(o.userData.baseColor).lerp(CL_FADE, cs.clFade * 0.85);
+    }
+    for (const o of endoNodes) {
+      o.morphTargetInfluences[0] = cs.endo;
+      if (!state.natural && !o.userData.cap) o.material.color.copy(SCHLEIM).lerp(BLUT, cs.bleeding * 0.8);
+    }
+    if (frame % 3 === 0) applyVisibility();
+
+    // Röntgen
+    state.xrayAmt = damp(state.xrayAmt, state.xray ? 1 : 0, 6, dt);
+    const op = 1 - 0.82 * state.xrayAmt;
+    const pulseT = 0.5 + 0.5 * Math.sin(time * 3.2);
+    for (const o of meshes) {
+      const u = o.userData, m = o.material;
+      if (u.shell) {
+        const tr = op < 0.995;
+        if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; }
+        m.opacity = op;
+        m.depthWrite = !tr;
+        o.renderOrder = tr ? 10 : 0;
+      } else if (u.bone) m.opacity = 0.3 - 0.16 * state.xrayAmt;
+      const hl = u.ann && (state.highlight.includes(u.ann) || state.highlight.some((a) => a.id === u.ann.parent));
+      if (hl) m.emissive.copy(m.color).multiplyScalar((0.05 + 0.12 * pulseT) * (1.2 - m.color.getHSL(_hsl).l));
+      else m.emissive.setRGB(0, 0, 0);
+    }
+    for (const a of state.highlight) for (const o of a.list) if (o.userData.shell && state.xrayAmt > 0.01) o.material.opacity = Math.max(o.material.opacity, 0.5);
+    updateFx(dt, time, cs);
+  }
+
+  // Kameraflug
+  if (state.flight) {
+    const f = state.flight;
+    f.t += dt / f.dur;
+    const k = easeInOut(Math.min(f.t, 1));
+    camera.position.lerpVectors(f.fromPos, f.toPos, k);
+    controls.target.lerpVectors(f.fromTarget, f.toTarget, k);
+    if (f.t >= 1) state.flight = null;
+  } else if (state.zoomGoal) {
+    const d = currentDist();
+    const nd = damp(d, state.zoomGoal, 8, dt);
+    camera.position.sub(controls.target).setLength(nd).add(controls.target);
+    if (Math.abs(nd - state.zoomGoal) < 0.01) state.zoomGoal = null;
+  }
+  controls.update();
+
+  if (meshes.length) {
+    updateHotspots();
+    const dist = currentDist();
+    if (!state.sliderActive) $('zoomSlider').value = String(Math.round(distToSlider(dist)));
+    const worldPerPx = (2 * dist * Math.tan((camera.fov * DEG) / 2)) / innerHeight;
+    const cmPx = 1 / worldPerPx;
+    const len = [0.5, 1, 2, 5, 10, 20].find((l) => l * cmPx >= 60) || 20;
+    $('scaleBar').style.width = (len * cmPx).toFixed(0) + 'px';
+    $('scaleLabel').textContent = (len < 1 ? '5 mm' : len + ' cm');
+  }
+
+  composer.render();
+  requestAnimationFrame(tick);
+}
+
+function updateHotspots() {
+  const doOcc = frame % 6 === 0;
+  const pickSet = doOcc ? pickables() : null;
+  const s = TOUR[state.tourIdx];
+  for (const h of hotspots) {
+    const a = h.a;
+    let gone = !a.list.some((o) => o.visible) || (h.scaled && h.scaled.scale.x < 0.12);
+    if (a.parent && !(state.selected === a || state.selected?.id === a.parent || state.highlight.includes(a))) gone = true;
+    if (s?.hideHotspots && state.selected !== a) gone = true;
+    // Während einer Station nur die besprochenen Strukturen markieren
+    if (state.highlight.length && !state.highlight.includes(a) && state.selected !== a) gone = true;
+    // Übersichts-Stationen: nur ausgewählte Beschriftungen, solange nichts angeklickt ist
+    if (!state.highlight.length && s?.show && !s.show.includes(a.id) && state.selected !== a) gone = true;
+    _v.copy(h.pos).project(camera);
+    if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) gone = true;
+    h.el.classList.toggle('gone', gone);
+    if (gone) continue;
+    if (doOcc) {
+      _w.copy(h.pos).sub(camera.position);
+      const dist = _w.length();
+      ray.set(camera.position, _w.normalize());
+      ray.firstHitOnly = true;
+      ray.far = dist - 0.3;
+      const hits = ray.intersectObjects(pickSet, false);
+      ray.far = Infinity;
+      h.occluded = hits.length > 0 && hits[0].object.userData.ann !== a && !a.list.includes(hits[0].object);
+      h.el.classList.toggle('occluded', h.occluded);
+    }
+    const x = (_v.x * 0.5 + 0.5) * innerWidth, y = (-_v.y * 0.5 + 0.5) * innerHeight;
+    h.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  }
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false);
+  composer.setSize(innerWidth, innerHeight);
+  gtao?.setSize(innerWidth, innerHeight);
+  computeHome();
+});
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+requestAnimationFrame(tick);
+// Für Tests in der Browser-Konsole
+window.__modell = { state, goToStep, setDay, setCut, select, meshes };
+
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
